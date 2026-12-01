@@ -1,0 +1,11 @@
+{
+  "Service not running": "Serviço não está rodando",
+  "Cooling down to %1 °C": "Resfriando até %1 °C",
+  "Throttles since boot": "Throttling desde a inicialização",
+  "Limits are saved now and take effect when CPU Boss is on.": "Os limites são salvos agora e valem quando o CPU Boss estiver ligado.",
+  "PRESETS": "PERFIS",
+  "Quiet preset": "Perfil silencioso",
+  "Balanced preset": "Perfil equilibrado",
+  "Full preset": "Perfil máximo",
+  "Version %1 · Press ? for shortcuts": "Versão %1 · Pressione ? para ver os atalhos"
+}

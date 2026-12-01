@@ -1,0 +1,11 @@
+#!/bin/sh
+# Takes the icon off the Omarchy bar, stops the service (which puts the
+# CPU's factory limits back), and removes the package.
+set -eu
+
+if command -v cpu-boss >/dev/null 2>&1; then
+  cpu-boss bar uninstall || true
+fi
+sudo systemctl disable --now cpu-boss.service 2>/dev/null || true
+sudo pacman -R cpu-boss
+echo "CPU Boss is removed and the CPU is back on its factory limits."

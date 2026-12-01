@@ -1,0 +1,40 @@
+[Unit]
+Description=CPU Boss: keep the CPU under a temperature you choose
+Documentation=https://github.com/clarkesp/omarchy-cpu-boss-app
+After=power-profiles-daemon.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/cpu-boss daemon
+# Stopping the service puts the CPU's factory limits back before it exits.
+KillSignal=SIGTERM
+TimeoutStopSec=10
+Restart=on-failure
+RestartSec=2
+
+# /run/cpu-boss holds the socket and the status file the bar reads;
+# /var/lib/cpu-boss holds the settings and the recorded factory limits.
+RuntimeDirectory=cpu-boss
+RuntimeDirectoryMode=0755
+StateDirectory=cpu-boss
+StateDirectoryMode=0755
+
+# It needs root only to write CPU limits under /sys. Everything else is shut.
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

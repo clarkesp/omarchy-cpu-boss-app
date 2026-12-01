@@ -1,0 +1,19 @@
+#!/bin/sh
+# Installs a built CPU Boss into a package directory. Both PKGBUILDs (the
+# local one in pkgbuild/ and the release one for omarchy-pkgs) call this, so
+# they always ship the same files.
+set -eu
+
+ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
+DEST="${1:?usage: bin/package-files <pkgdir>}"
+PLUGIN="$DEST/usr/share/cpu-boss/omarchy-plugin/cpu-boss-panel"
+
+install -Dm755 "$ROOT/build/cpu-boss" "$DEST/usr/bin/cpu-boss"
+install -Dm644 "$ROOT/systemd/cpu-boss.service" "$DEST/usr/lib/systemd/system/cpu-boss.service"
+install -Dm644 "$ROOT/LICENSE" "$DEST/usr/share/licenses/cpu-boss/LICENSE"
+install -Dm644 "$ROOT/pkgbuild/cpu-boss.svg" "$DEST/usr/share/icons/hicolor/scalable/apps/cpu-boss.svg"
+install -Dm644 "$ROOT/pkgbuild/cpu-boss.desktop" "$DEST/usr/share/applications/cpu-boss.desktop"
+
+install -Dm644 -t "$PLUGIN" "$ROOT"/plugin/cpu-boss-panel/manifest.json \
+  "$ROOT"/plugin/cpu-boss-panel/Panel.qml "$ROOT"/plugin/cpu-boss-panel/Model.js "$ROOT/LICENSE"
+install -Dm644 -t "$PLUGIN/i18n" "$ROOT"/plugin/cpu-boss-panel/i18n/*.json

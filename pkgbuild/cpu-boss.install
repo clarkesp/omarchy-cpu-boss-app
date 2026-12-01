@@ -1,0 +1,21 @@
+post_install() {
+  echo ":: CPU Boss is installed but off, so nothing about the CPU has changed yet."
+  echo ":: Start the service:      sudo systemctl enable --now cpu-boss"
+  echo ":: Put it on the bar:      cpu-boss bar install   (as your user, not root)"
+}
+
+post_upgrade() {
+  # Picks up the new binary; the service restores and re-applies the limits.
+  systemctl try-restart cpu-boss.service >/dev/null 2>&1 || true
+}
+
+pre_remove() {
+  # Stopping the service writes the CPU's factory limits back.
+  systemctl disable --now cpu-boss.service >/dev/null 2>&1 || true
+}
+
+post_remove() {
+  echo ":: CPU Boss is removed and the CPU is back on its factory limits."
+  echo ":: Each user can take the icon off the bar with: omarchy plugin disable cpu-boss.panel"
+  echo ":: Saved settings are kept in /var/lib/cpu-boss; delete that folder to forget them."
+}

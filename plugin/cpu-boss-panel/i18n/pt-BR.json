@@ -1,0 +1,8 @@
+{
+  "notRunning": "Serviço parado",
+  "notRunningHelp": "Inicie pelo terminal com: sudo systemctl enable --now cpu-boss",
+  "cooling": "Resfriando até %1 °C",
+  "throttles": "Throttling desde a inicialização",
+  "savedWhileOff": "Salvo agora, usado quando o CPU Boss estiver ligado",
+  "presets": "Perfis"
+}

@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "id": "cpu-boss.panel",
+  "name": "CPU Boss",
+  "version": "1.0.0",
+  "author": "clarkesp",
+  "license": "MIT",
+  "description": "CPU temperature in the bar, with a panel to cap temperature, power, and speed.",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "Panel.qml"
+  },
+  "barWidget": {
+    "displayName": "CPU Boss",
+    "description": "Live CPU temperature, and limits for temperature, power, and speed.",
+    "category": "System",
+    "allowMultiple": false,
+    "defaultSection": "right",
+    "defaults": {
+      "showTemperature": true
+    },
+    "schema": [
+      {
+        "key": "showTemperature",
+        "type": "boolean",
+        "label": "Show the temperature beside the icon",
+        "defaultValue": true
+      }
+    ]
+  }
+}

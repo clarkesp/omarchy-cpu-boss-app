@@ -1,0 +1,14 @@
+#!/bin/sh
+# Builds and installs the cpu-boss package, starts its service, and puts the
+# icon on the Omarchy bar. Run it from a terminal: pacman and systemctl ask
+# for your password.
+set -eu
+
+ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
+"$ROOT/bin/build"
+cd "$ROOT/pkgbuild"
+makepkg -fsi "$@"
+
+sudo systemctl enable --now cpu-boss.service
+cpu-boss bar install
+echo "CPU Boss is installed. Click the chip in the top bar to set it up."
