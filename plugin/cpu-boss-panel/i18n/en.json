@@ -21,5 +21,7 @@
   "full": "Full",
   "openApp": "Open CPU Boss",
   "turnOn": "Turn CPU Boss on",
-  "turnOff": "Turn CPU Boss off"
+  "turnOff": "Turn CPU Boss off",
+  "fan": "Fan",
+  "fanNotReported": "Run by the firmware, speed not reported"
 }

@@ -3,6 +3,7 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QFileInfo>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QProcess>
@@ -41,6 +42,7 @@ void usage()
           << "Usage: cpu-boss [command]\n"
           << "\n"
           << "  open                     Open the CPU Boss window (the default)\n"
+          << "  popup                    Open it as a floating window in the middle of the screen\n"
           << "  status [--json]          Temperature, speed, power, and the limits in force\n"
           << "  on | off                 Switch the limits on, or back to the factory limits\n"
           << "  set <key>=<value>...     Change limits:\n"
@@ -80,7 +82,8 @@ void printStatus(const QJsonObject &status)
     out() << "Speed        " << number(status.value("speed").toInt() / 1000.0, 2) << " GHz";
     if (hardware.value("speedControl").toBool()) {
         const int cap = settings.value("maxSpeed").toInt();
-        out() << "  (cap " << (cap > 0 ? number(cap / 1000.0, 1) + " GHz" : QStringLiteral("none")) << ")";
+        out() << "  (cap " << (cap > 0 ? number(cap / 1000.0, 1) + " GHz" : QStringLiteral("none"))
+              << (enabled || cap <= 0 ? "" : " when on") << ")";
     }
     out() << "\n";
 
@@ -89,11 +92,17 @@ void printStatus(const QJsonObject &status)
     if (hardware.value("powerControl").toBool()) {
         const double cap = settings.value("powerLimit").toDouble();
         out() << "  (cap " << (cap > 0 ? number(cap, 1) + " W" : QStringLiteral("none"));
+        if (!enabled && cap > 0)
+            out() << " when on";
         if (enabled)
             out() << ", in force now " << number(status.value("appliedPowerLimit").toDouble(), 1) << " W";
         out() << ")";
     }
     out() << "\n";
+
+    const QJsonValue fan = status.value("fanSpeed");
+    out() << "Fan          " << (fan.isDouble() ? QString::number(fan.toInt()) + " RPM"
+                                                : QStringLiteral("speed not reported by this machine (its firmware runs the fan)")) << "\n";
 
     const qint64 throttles = status.value("throttles").toInteger(-1);
     if (throttles >= 0)
@@ -238,6 +247,47 @@ int barUninstall()
     return 0;
 }
 
+// The window as a pop-up: floating, centred, at its own size. A Wayland app
+// cannot place its own window, so this asks Hyprland for a runtime window
+// rule (the way omarchy-launch-about sizes its window) instead of touching
+// the user's config. The rule lives until Hyprland reloads, so it is set
+// again on every launch, replacing the previous one. A window that is
+// already open is focused rather than opened twice.
+int popup()
+{
+    const QString self = QCoreApplication::applicationFilePath();
+    const QString hyprctl = QStandardPaths::findExecutable("hyprctl");
+    if (hyprctl.isEmpty()) {
+        // Not on Hyprland: an ordinary window is the best there is.
+        return QProcess::startDetached(self, {"open"}) ? 0 : fail("Could not open the CPU Boss window.");
+    }
+
+    runQuiet(hyprctl, {"eval",
+        "if cpu_boss_popup_rule then cpu_boss_popup_rule:set_enabled(false) end; "
+        "cpu_boss_popup_rule = hl.window_rule({ match = { class = \"^cpu-boss$\" }, "
+        "float = true, center = true, size = { 480, 720 } })"});
+
+    QString clients;
+    if (runQuiet(hyprctl, {"clients", "-j"}, &clients) == 0) {
+        const QJsonArray windows = QJsonDocument::fromJson(clients.toUtf8()).array();
+        for (const QJsonValue &window : windows) {
+            if (window.toObject().value("class").toString() != "cpu-boss")
+                continue;
+            const QString address = window.toObject().value("address").toString();
+            if (runQuiet(hyprctl, {"dispatch", QStringLiteral("hl.dsp.focus({ window = \"address:%1\" })").arg(address)}) != 0)
+                runQuiet(hyprctl, {"dispatch", "focuswindow", "address:" + address});
+            return 0;
+        }
+    }
+
+    // uwsm-app gives the window its own systemd scope, as Omarchy's launchers do.
+    const QString uwsm = QStandardPaths::findExecutable("uwsm-app");
+    const bool started = uwsm.isEmpty()
+        ? QProcess::startDetached(self, {"open"})
+        : QProcess::startDetached(uwsm, {"--", self, "open"});
+    return started ? 0 : fail("Could not open the CPU Boss window.");
+}
+
 int runDaemon(const QStringList &arguments)
 {
     Daemon::Options options;
@@ -306,6 +356,8 @@ int Cli::run(const QStringList &all)
         if (action == "uninstall") return barUninstall();
         return fail("Use: cpu-boss bar install, or cpu-boss bar uninstall");
     }
+    if (command == "popup")
+        return popup();
     if (command == "daemon")
         return runDaemon(arguments);
 

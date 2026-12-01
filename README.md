@@ -17,6 +17,9 @@ chip icon with the live temperature in the Omarchy top bar. Click it to set:
 - **Presets**: Quiet (75 °C, 15 W), Balanced (85 °C, 25 W), Full (95 °C, no cap).
 - **On / off**. Off means the CPU runs exactly as the firmware set it.
 
+It also shows the speed, power draw and **fan speed** (in RPM, where the
+machine reports it).
+
 Version **1.0.0**.
 
 ## Is it safe?
@@ -74,8 +77,9 @@ CPU Boss on or off. The temperature turns the bar's alert colour when it is
 over your limit. In the panel, arrow keys (or `h j k l`) move between rows,
 Left and Right nudge a slider, Enter activates, and Esc closes.
 
-**The app.** *CPU Boss* in the app launcher (`Super + Space`) opens a window
-with the same controls.
+**The pop-up.** *Open CPU Boss* at the bottom of the panel, or *CPU Boss* in
+the app launcher (`Super + Space`), opens a window with the same controls,
+floating in the middle of the screen.
 
 | Key     | Action                     |
 |---------|----------------------------|
@@ -91,11 +95,12 @@ success and 1 on failure, with the error on stderr, and `--json` prints the
 status as JSON.
 
 ```sh
-cpu-boss status                 # temperature, speed, power, limits
+cpu-boss status                 # temperature, speed, power, fan, limits
 cpu-boss on                     # or: cpu-boss off
 cpu-boss set temp-limit=80 power-limit=20 max-speed=off
 cpu-boss preset quiet           # quiet | balanced | full
 cpu-boss bar install            # or: cpu-boss bar uninstall
+cpu-boss popup                  # the window, floating in the middle of the screen
 cpu-boss version
 ```
 
@@ -135,12 +140,17 @@ and keeps its settings in `/var/lib/cpu-boss`.
 ```sh
 bin/build     # build/cpu-boss
 bin/test      # Qt Test suite, offscreen, against a fake /sys
+bin/fake-sys /tmp/fake   # a pretend CPU to run the service against
 ```
+
+[AGENTS.md](AGENTS.md) is the full guide for developers and AI agents: how the
+pieces fit, every path, and how to test without risking the machine.
 
 The service can run unprivileged against a fake `/sys` tree for
 development:
 
 ```sh
+bin/fake-sys /tmp/fake
 build/cpu-boss daemon --sysfs /tmp/fake/sys --socket /tmp/fake/socket \
   --status /tmp/fake/status.json --state /tmp/fake/state
 CPU_BOSS_SOCKET=/tmp/fake/socket build/cpu-boss status

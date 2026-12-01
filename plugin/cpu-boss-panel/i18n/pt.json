@@ -20,5 +20,7 @@
   "full": "Máximo",
   "openApp": "Abrir o CPU Boss",
   "turnOn": "Ligar o CPU Boss",
-  "turnOff": "Desligar o CPU Boss"
+  "turnOff": "Desligar o CPU Boss",
+  "fan": "Ventoinha",
+  "fanNotReported": "Controlada pelo firmware, velocidade não indicada"
 }

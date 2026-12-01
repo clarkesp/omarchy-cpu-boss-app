@@ -128,6 +128,30 @@ void Hardware::probe()
 
     const QString throttle = m_root + "/devices/system/cpu/cpu0/thermal_throttle/package_throttle_count";
     m_throttlePath = QFileInfo::exists(throttle) ? throttle : QString();
+
+    // Fan speed comes from a hwmon driver for the board's fan chip, or from
+    // an ACPI 4.0 fan (fan_speed_rpm). Many machines have neither: their
+    // embedded controller runs the fan without telling the kernel.
+    m_fanInputs.clear();
+    for (const auto &hwmon : entries(m_root + "/class/hwmon", "hwmon*")) {
+        for (const auto &input : QDir(hwmon).entryList({"fan*_input"}, QDir::Files, QDir::Name))
+            m_fanInputs << hwmon + "/" + input;
+    }
+    for (const auto &device : entries(m_root + "/class/thermal", "cooling_device*")) {
+        if (readText(device + "/type") != "Fan")
+            continue;
+        const QString rpm = device + "/device/fan_speed_rpm";
+        if (QFileInfo::exists(rpm))
+            m_fanInputs << rpm;
+    }
+}
+
+int Hardware::fanSpeed() const
+{
+    qint64 fastest = -1;
+    for (const auto &input : m_fanInputs)
+        fastest = std::max(fastest, readNumber(input));
+    return int(fastest);
 }
 
 double Hardware::powerLimitLong() const

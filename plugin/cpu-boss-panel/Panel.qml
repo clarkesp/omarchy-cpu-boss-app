@@ -78,7 +78,7 @@ Panel {
   function setSpeed(value) { run(["set", "max-speed=" + (value >= speedMax ? "off" : Math.round(value))]) }
   function applyPreset(name) { run(["preset", name]) }
   function openApp() {
-    Quickshell.execDetached(["cpu-boss", "open"])
+    Quickshell.execDetached(["cpu-boss", "popup"])
     root.close()
   }
 
@@ -284,6 +284,12 @@ Panel {
               visible: root.enabled && root.status.holding === true && root.hardware.powerControl === true
               label: strings.t("powerNow")
               value: root.running ? Commons.I18n.formatNumber(Model.number(root.status.appliedPowerLimit, 0), 1) + " W" : ""
+            }
+            InfoPair {
+              label: strings.t("fan")
+              value: !root.running ? "—"
+                : typeof root.status.fanSpeed === "number" ? Commons.I18n.formatNumber(root.status.fanSpeed, 0) + " RPM"
+                : strings.t("fanNotReported")
             }
             InfoPair {
               visible: root.running && Model.number(root.status.throttles, -1) >= 0

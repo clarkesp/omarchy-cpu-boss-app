@@ -4,5 +4,7 @@
   "cooling": "Resfriando até %1 °C",
   "throttles": "Throttling desde a inicialização",
   "savedWhileOff": "Salvo agora, usado quando o CPU Boss estiver ligado",
-  "presets": "Perfis"
+  "presets": "Perfis",
+  "fan": "Ventilador",
+  "fanNotReported": "Controlada pelo firmware, velocidade não informada"
 }

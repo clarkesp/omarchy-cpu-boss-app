@@ -1,0 +1,52 @@
+#!/bin/sh
+# Builds a pretend /sys tree shaped like the GMKtec M3 (Intel i5-12450H):
+# two RAPL package zones at 35 W / 45 W, 12 cpufreq policies from 0.4 to
+# 4.4 GHz, and an x86_pkg_temp sensor at 50 °C. The service can run against
+# it as your own user, so nothing on the real machine changes.
+#
+#   bin/fake-sys /tmp/cpu-boss-dev
+#   echo 92000 > /tmp/cpu-boss-dev/sys/class/thermal/thermal_zone0/temp   # pretend it is 92 °C
+#
+# Like the real M3, the tree reports no fan speed. Set FAKE_FAN_RPM to add a
+# fan that does (FAKE_FAN_RPM=1450 bin/fake-sys ...), and change it with
+#   echo 2600 > /tmp/cpu-boss-dev/sys/class/hwmon/hwmon9/fan1_input
+set -eu
+
+BASE="${1:?usage: bin/fake-sys <dir>}"
+SYS="$BASE/sys"
+rm -rf "$SYS"
+
+for zone in intel-rapl:0 intel-rapl-mmio:0; do
+  d="$SYS/class/powercap/$zone"
+  mkdir -p "$d"
+  echo package-0 >"$d/name"
+  echo long_term >"$d/constraint_0_name"
+  echo 35000000 >"$d/constraint_0_power_limit_uw"
+  echo short_term >"$d/constraint_1_name"
+  echo 45000000 >"$d/constraint_1_power_limit_uw"
+  echo 0 >"$d/energy_uj"
+  echo 262143328850 >"$d/max_energy_range_uj"
+done
+
+for i in 0 1 2 3 4 5 6 7 8 9 10 11; do
+  d="$SYS/devices/system/cpu/cpufreq/policy$i"
+  mkdir -p "$d"
+  echo 400000 >"$d/cpuinfo_min_freq"
+  echo 4400000 >"$d/cpuinfo_max_freq"
+  echo 4400000 >"$d/scaling_max_freq"
+  echo 1200000 >"$d/scaling_cur_freq"
+done
+
+mkdir -p "$SYS/class/thermal/thermal_zone0" "$SYS/devices/system/cpu/cpu0/thermal_throttle"
+echo x86_pkg_temp >"$SYS/class/thermal/thermal_zone0/type"
+echo 50000 >"$SYS/class/thermal/thermal_zone0/temp"
+echo 0 >"$SYS/devices/system/cpu/cpu0/thermal_throttle/package_throttle_count"
+
+if [ -n "${FAKE_FAN_RPM:-}" ]; then
+  mkdir -p "$SYS/class/hwmon/hwmon9"
+  echo fake_fan >"$SYS/class/hwmon/hwmon9/name"
+  echo "$FAKE_FAN_RPM" >"$SYS/class/hwmon/hwmon9/fan1_input"
+fi
+
+mkdir -p "$BASE/state"
+echo "Fake /sys ready in $SYS"

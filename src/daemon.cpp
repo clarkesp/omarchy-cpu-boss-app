@@ -22,8 +22,15 @@ namespace {
 
 constexpr qint64 MaxRequest = 8 * 1024;
 
+// Rounds to a multiple of step. A step under 1 divides by its whole inverse
+// (4.8 = 48 / 10), because multiplying by 0.1 gives 4.800000000000001 in the
+// status JSON.
 double rounded(double value, double step)
 {
+    if (step < 1) {
+        const double perUnit = std::round(1 / step);
+        return std::round(value * perUnit) / perUnit;
+    }
     return std::round(value / step) * step;
 }
 
@@ -215,6 +222,7 @@ QJsonObject Daemon::status() const
         {"speedMinimum", r.speedMinimum},
         {"speedMaximum", r.speedMaximum},
         {"temperatureSource", m_hardware.temperatureSource()},
+        {"fanSpeed", m_hardware.hasFanSpeed()},
         {"tempMinimum", Settings::TempMinimum},
         {"tempMaximum", Settings::TempMaximum},
     };
@@ -226,6 +234,7 @@ QJsonObject Daemon::status() const
         {"power", m_power >= 0 ? QJsonValue(rounded(m_power, 0.1)) : QJsonValue()},
         {"speed", m_hardware.averageSpeed()},
         {"throttles", m_hardware.throttleCount()},
+        {"fanSpeed", m_hardware.hasFanSpeed() ? QJsonValue(m_hardware.fanSpeed()) : QJsonValue()},
         {"holding", m_settings.enabled && m_controller.holding()},
         {"appliedPowerLimit", m_appliedShort},
         {"appliedMaxSpeed", m_appliedSpeed},

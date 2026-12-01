@@ -141,12 +141,29 @@ private slots:
         QCOMPARE(hw.speedMaximum(), 4400);
         QCOMPARE(hw.averageSpeed(), 2500);
         QCOMPARE(hw.throttleCount(), 42);
+        QVERIFY(!hw.hasFanSpeed());   // like the M3: the firmware runs the fan
+        QCOMPARE(hw.fanSpeed(), -1);
 
         QString error;
         QVERIFY(hw.setPowerLimits(20, 20, &error));
         QCOMPARE(value(dir.path() + "/class/powercap/intel-rapl-mmio:0/constraint_1_power_limit_uw"), 20000000);
         QVERIFY(hw.setMaxSpeed(100, &error));   // clamped to the core's minimum
         QCOMPARE(value(dir.path() + "/devices/system/cpu/cpufreq/policy3/scaling_max_freq"), 400000);
+    }
+
+    void hardwareReadsTheFastestFan()
+    {
+        QTemporaryDir dir;
+        makeFakeSys(dir.path());
+        write(dir.path() + "/class/hwmon/hwmon3/name", "nct6798");
+        write(dir.path() + "/class/hwmon/hwmon3/fan1_input", "1450");
+        write(dir.path() + "/class/hwmon/hwmon3/fan2_input", "0");
+        write(dir.path() + "/class/thermal/cooling_device0/type", "Fan");
+        write(dir.path() + "/class/thermal/cooling_device0/device/fan_speed_rpm", "2100");
+        Hardware hw(dir.path());
+        hw.probe();
+        QVERIFY(hw.hasFanSpeed());
+        QCOMPARE(hw.fanSpeed(), 2100);
     }
 
     void hardwareWithoutControls()
@@ -347,6 +364,7 @@ private slots:
 private:
     static void write(const QString &path, const QByteArray &contents)
     {
+        QDir().mkpath(QFileInfo(path).absolutePath());
         QFile file(path);
         QVERIFY(file.open(QIODevice::WriteOnly));
         file.write(contents);

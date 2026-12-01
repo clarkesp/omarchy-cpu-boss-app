@@ -3,3 +3,6 @@
 /pkgbuild/src/
 /pkgbuild/*.tar.gz
 *.pkg.tar.*
+
+# Personal: the warranty report for this machine stays local.
+GMKtec-M3-overheating-report.*

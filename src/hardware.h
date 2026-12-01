@@ -34,6 +34,12 @@ public:
     int averageSpeed() const;       // MHz, 0 when unknown
     qint64 throttleCount() const;   // package thermal throttle events since boot, -1 if unknown
 
+    // The fan is only read, never driven: on most mini PCs and laptops the
+    // embedded controller runs it, and CPU Boss leaves it alone.
+    // Speed of the fastest fan in RPM, or -1 when the machine reports none.
+    int fanSpeed() const;
+    bool hasFanSpeed() const { return !m_fanInputs.isEmpty(); }
+
     // Package energy counter in microjoules, and the value it wraps at. The
     // kernel lets only root read it, so this is -1 for everyone else.
     qint64 energy() const;
@@ -64,4 +70,5 @@ private:
     QString m_temperaturePath;
     QString m_temperatureSource;
     QString m_throttlePath;
+    QStringList m_fanInputs;  // hwmon fan*_input and ACPI fan_speed_rpm files
 };

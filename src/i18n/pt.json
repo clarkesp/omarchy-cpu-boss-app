@@ -31,5 +31,8 @@
   "Balanced preset": "Predefinição equilibrada",
   "Full preset": "Predefinição máxima",
   "Show or hide shortcuts": "Mostrar ou ocultar atalhos",
-  "Quit": "Sair"
+  "Quit": "Sair",
+  "Fan": "Ventoinha",
+  "%1 RPM": "%1 RPM",
+  "Not reported": "Não indicada"
 }

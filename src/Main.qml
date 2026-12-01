@@ -150,7 +150,11 @@ ApplicationWindow {
                                 value: typeof status.power === "number" ? qsTr("%1 W").arg(win.fmt(status.power, 1)) : "—"
                             }
                             Stat {
-                                visible: (status.throttles || -1) >= 0
+                                label: qsTr("Fan")
+                                value: typeof status.fanSpeed === "number" ? qsTr("%1 RPM").arg(win.fmt(status.fanSpeed, 0)) : qsTr("Not reported")
+                            }
+                            Stat {
+                                visible: typeof status.throttles === "number" && status.throttles >= 0
                                 label: qsTr("Throttles since boot")
                                 value: win.fmt(status.throttles || 0, 0)
                             }
