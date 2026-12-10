@@ -1,8 +1,10 @@
 # CPU Boss
 
-![CPU Boss holding the CPU under 85 °C](docs/screenshot.png)
+**Three power profiles for the CPU, right from the Omarchy bar, each one guarded.**
 
-**Three modes for the CPU, right from the Omarchy bar, each one guarded.**
+| The drop-down in the Omarchy bar | The pop-up window |
+|---|---|
+| ![The CPU Boss drop-down in the Omarchy bar, on Balanced](docs/dropdown.png) | ![The CPU Boss pop-up window, on Balanced](docs/popup.png) |
 
 Some machines, small mini PCs especially, let the CPU jump to 100 °C the
 moment one core gets busy, then throttle hard to cool down. CPU Boss puts a
@@ -22,15 +24,127 @@ warm and raising it again once it has cooled. It follows the profile however
 it was chosen, Omarchy's own menu included, so Balanced and Performance
 never run unguarded.
 
-**Every boot starts in Power-saver.** The buttons switch the profile for the day
-only, so Omarchy keeps power-saver as the profile it restores at login.
-Choosing a profile from Omarchy's own menu remembers it across reboots, as
-Omarchy always has; the guard still follows it.
-
 The panel also shows the speed, power draw, **fan speed** (in RPM, where the
 machine reports it), and when the guard is actively cooling.
 
+### Every day starts on Power-saver
+
+Each time the computer starts, CPU Boss is on **Power-saver**. That is on
+purpose: it means the machine is always under control without you having to
+think about it. Power-saver keeps the CPU cool and quiet on its own, so
+nothing can run hot in the background while you check your mail, or after
+you have forgotten what you picked yesterday.
+
+When you want more speed, one click on **Balanced** or **Performance**
+gives it to you for the rest of the day, with the guard watching the
+temperature. The next morning it is back on Power-saver, ready to be
+chosen again.
+
+How it works: the buttons switch the profile for the day only, so Omarchy
+keeps Power-saver as the profile it restores at login. Choosing a profile
+from Omarchy's own menu instead remembers it across reboots, as Omarchy
+always has, and the guard still follows it.
+
+### What the guard did in a test
+
+On the GMKtec M3 (Core i5-12450H), 8 threads busy for 15 seconds on
+**Balanced**: the CPU reached 79 °C in four seconds at full power (45 W).
+When a burst touched 88 °C, the guard lowered the power cap to 41 W, then
+38 W, and held the CPU at 77–79 °C for the rest of the test, still running
+at 2.3–3 GHz with no throttling. On Power-saver the same machine stays
+around 1.2 GHz.
+
 Version **1.1.0**.
+
+## Sound familiar?
+
+CPU Boss was written for a GMKtec NucBox M3 mini PC (Intel Core i5-12450H)
+that went from 58 °C to 100 °C at idle and throttled thousands of times a
+day on Omarchy's default *performance* profile. It is not the only machine.
+These are real reports from Omarchy users and others, quoted word for word:
+
+> "When I play games, my CPU gets very hot. Sometimes it is 100°C."
+>
+> "They don't speed up when the CPU is hot."
+
+An Omarchy 3.1 user on an HP Victus (Ryzen 7 7840HS):
+[Help with overheating on HP Victus? Fans are slow.](https://github.com/basecamp/omarchy/discussions/2720)
+(Omarchy discussion #2720). The same user also asked elsewhere: "Am I dealing
+with a hardware malfunction, or is this a common Linux issue?"
+([HP Victus Laptop CPU Hitting 100°C but Fans Are Too Quiet](https://yomotherboard.com/question/hp-victus-laptop-cpu-hitting-100c-but-fans-are-too-quiet-is-this-normal/))
+
+> "Even during light usage, the fans often run at full speed, which is quite noisy."
+
+An Omarchy user on an ASUS G14:
+[Battery and Fan Noise Management on ASUS G14 (Omarchy Setup)](https://github.com/basecamp/omarchy/discussions/621)
+(Omarchy discussion #621). The advice in the thread: switch the power profile
+from Performance to Balanced.
+
+> "Fans run at full speed constantly on 100W + Performance mode"
+
+An Omarchy user on an HP ZBook 8 G1i (Core Ultra 9 285H):
+[HP ZBook 8 G1i; power throttling on 65W charger, excessive fan noise](https://bbs.archlinux.org/viewtopic.php?id=313672)
+(Arch Linux forums).
+
+> "runs at 100 °C under almost any sustained load"
+>
+> "The fan starts too late."
+
+A Framework Laptop 13 Pro owner on Fedora:
+[CPU at 100 °C at only 33 W, fan stays at 0 RPM while the die heats up](https://community.frame.work/t/laptop-13-pro-core-ultra-x7-358h-cpu-at-100-c-at-only-33-w-fan-stays-at-0-rpm-while-the-die-heats-up/85914)
+(Framework community). What helped: switching from the *performance* to the
+*balanced* profile.
+
+And the hardware review of the machine CPU Boss was made on is titled
+[GMKtec NucBox M3 mini PC review: Core i5-12450H is just too power-hungry](https://www.notebookcheck.net/GMKtec-NucBox-M3-mini-PC-review-Core-i5-12450H-is-just-too-power-hungry.765996.0.html)
+(Notebookcheck).
+
+The pattern is the same in every thread: a fast CPU in a small or quiet
+case, a *performance* profile that lets it draw full power at once, and a fan
+that reacts seconds too late. The usual advice is "switch to balanced", which
+helps but trades away speed and still lets short bursts spike. CPU Boss makes
+that advice one click in the bar, and adds a guard that cuts the power cap the
+moment the CPU passes your profile's limit, so you keep the speed and lose the
+100 °C spikes.
+
+## Questions people ask
+
+**Why does my CPU hit 100 °C on Omarchy?**
+Omarchy sets the *performance* profile on AC power when it can. On small
+machines and thin laptops that lets the CPU draw its full burst power (45 W
+on an i5-12450H) instantly, faster than the cooler can respond. 100 °C is the
+chip's own safety limit, so it throttles hard, cools, and does it again.
+
+**Is 100 °C dangerous? Is my CPU broken?**
+Usually neither: the CPU protects itself at 100 °C. But living there means
+constant throttling, a loud fan and a hot case. If it happens at idle, check
+for a runaway process first (`btop`), then the cooler.
+
+**Why are my fans so loud on Omarchy, even when idle?**
+Often the same cause: the performance profile keeps boosting the CPU, so the
+fan never gets a break. Power-saver or Balanced with CPU Boss's guard usually
+quiets it.
+
+**How do I change the power profile on Omarchy?**
+Omarchy's menu (Super + Alt + Space, then Setup, then Power Profiles), its
+battery panel, or `powerprofilesctl set balanced`. With CPU Boss, click
+Power-saver, Balanced or Performance in its drop-down.
+
+**Can CPU Boss control my fan or make it spin faster?**
+No. CPU Boss never touches the fan: on many machines (the M3 included) an
+embedded controller runs it, and writing to that can leave the fan off. CPU
+Boss lowers the heat instead, by capping the CPU's power when it gets too hot.
+
+**Will this work on my machine?**
+On Omarchy (or any Arch Linux with `power-profiles-daemon`) with an Intel CPU
+that exposes RAPL, which is most Intel CPUs from 2011 on, the guard works
+through the power cap. On AMD it works through the speed cap. It was
+developed and tested on a GMKtec NucBox M3 (Core i5-12450H).
+
+**Does it make the CPU slower?**
+Only when it is about to overheat, and only as much as needed. In the test
+above the CPU held 2.3–3 GHz on Balanced while the guard kept it under
+80 °C. Power-saver alone holds about 1.2 GHz.
 
 ## Is it safe?
 
@@ -128,7 +242,7 @@ One binary, three roles:
 - `cpu-boss` and `cpu-boss open` are the window and the command line.
   `cpu-boss mode` switches the profile with `powerprofilesctl`; everything
   else talks to the service.
-- The bar widget (`plugin/cpu-boss-panel`, id `cpu-boss.panel`) is an
+- The bar widget (`plugin/cpu-boss-panel`, id `io.github.clarkesp.cpu-boss`) is an
   Omarchy shell plugin. It reads the status file and runs `cpu-boss mode`
   to switch modes.
 

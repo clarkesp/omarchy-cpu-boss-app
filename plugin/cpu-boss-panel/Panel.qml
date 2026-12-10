@@ -16,8 +16,8 @@ import "Model.js" as Model
 // `cpu-boss mode`, which changes the power profile.
 Panel {
   id: root
-  moduleName: "cpu-boss.panel"
-  ipcTarget: "cpu-boss.panel"
+  moduleName: "io.github.clarkesp.cpu-boss"
+  ipcTarget: "io.github.clarkesp.cpu-boss"
 
   Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
 
@@ -128,7 +128,7 @@ Panel {
     onExited: {
       statusFile.reload()
       if (root.pendingMode !== "") {
-        var next = root.pendingMode
+        const next = root.pendingMode
         root.pendingMode = ""
         root.setMode(next)
       }

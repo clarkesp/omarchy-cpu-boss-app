@@ -1,0 +1,19 @@
+#!/bin/sh
+# Copies the bar widget into a checkout of omarchy-cpu-boss-plugin, the repo
+# Omarchy's plugin directory lists. That repo has to hold one plugin at its
+# root (manifest.json, README.md, LICENSE, preview.png) and no symlinks, so
+# it gets real copies. Edit the widget here, never there.
+set -eu
+
+ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
+DEST="${1:?usage: bin/sync-plugin <omarchy-cpu-boss-plugin checkout>}"
+SRC="$ROOT/plugin/cpu-boss-panel"
+
+[ -d "$DEST/.git" ] || { echo "$DEST is not a git checkout" >&2; exit 1; }
+rm -rf "$DEST/i18n"
+install -Dm644 -t "$DEST" "$SRC/manifest.json" "$SRC/Panel.qml" "$SRC/Model.js" "$SRC/README.md" "$ROOT/LICENSE"
+install -Dm644 -t "$DEST/i18n" "$SRC"/i18n/*.json
+[ -f "$ROOT/docs/dropdown.png" ] && install -Dm644 "$ROOT/docs/dropdown.png" "$DEST/preview.png"
+
+omarchy plugin validate "$DEST"
+echo "Synced the widget into $DEST"

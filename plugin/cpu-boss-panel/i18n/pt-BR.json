@@ -1,12 +1,12 @@
 {
   "notRunning": "Serviço parado",
-  "notRunningHelp": "Inicie pelo terminal com: sudo systemctl enable --now cpu-boss",
+  "notRunningHelp": "Precisa do serviço CPU Boss: github.com/clarkesp/omarchy-cpu-boss-app. Se já estiver instalado, inicie com: sudo systemctl enable --now cpu-boss",
   "cooling": "Resfriando até %1 °C",
   "throttles": "Throttling desde a inicialização",
-  "quietDetail": "Economia de energia, proteção desligada",
-  "bootsQuiet": "toda inicialização começa em Silencioso",
+  "quietDetail": "Proteção desligada",
+  "bootsQuiet": "toda inicialização começa em Economia de energia",
   "fan": "Ventilador",
-  "fanNotReported": "Controlada pelo firmware, velocidade não informada",
+  "fanNotReported": "Não informada",
   "powerProfile": "Perfil de energia",
   "guardOff": "Economia de energia · proteção desligada"
 }

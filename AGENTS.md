@@ -142,14 +142,14 @@ that one is saved and restored at boot; the guard still follows it. Don't
 | `src/backend.{h,cpp}` | the window's QObject: polls status, sends changes |
 | `src/Main.qml` | the window layout and shortcuts |
 | `src/theme.*`, `src/translator.*`, `src/i18n/*.json` | Omarchy theme and language, live |
-| `plugin/cpu-boss-panel/` | the bar widget: `manifest.json`, `Panel.qml`, `Model.js`, `i18n/` |
+| `plugin/cpu-boss-panel/` | the bar widget (id `io.github.clarkesp.cpu-boss`): `manifest.json`, `Panel.qml`, `Model.js`, `i18n/`, and the `README.md` for its own repo. `bin/sync-plugin` copies it to [omarchy-cpu-boss-plugin](https://github.com/clarkesp/omarchy-cpu-boss-plugin) for Omarchy's plugin directory |
 | `systemd/cpu-boss.service` | the sandboxed root service |
 | `pkgbuild/` | local PKGBUILD, install hooks, `.desktop`, icon |
 | `packaging/omarchy-pkgs/cpu-boss/` | the files to offer to omacom/omarchy-pkgs |
 | `tests/` | Qt Test suite (runs against a fake `/sys`) |
 | `docs/cpu-and-fan-notes.md` | troubleshooting log, fan findings, quick checks |
 | `GMKtec-M3-overheating-report.{pdf,docx}` | warranty report for GMKtec (personal, not part of the app) |
-| `bin/build`, `bin/test`, `bin/install`, `bin/uninstall`, `bin/package-files`, `bin/fake-sys` | scripts |
+| `bin/build`, `bin/test`, `bin/install`, `bin/uninstall`, `bin/package-files`, `bin/fake-sys`, `bin/sync-plugin` | scripts (`sync-plugin` copies the widget to the plugin repo) |
 
 ### Installed system (package `cpu-boss`)
 
@@ -158,8 +158,8 @@ that one is saved and restored at boot; the guard still follows it. Don't
 | `/usr/bin/cpu-boss` | the binary |
 | `/usr/lib/systemd/system/cpu-boss.service` | the service |
 | `/usr/share/cpu-boss/omarchy-plugin/cpu-boss-panel/` | packaged bar widget |
-| `~/.config/omarchy/plugins/cpu-boss-panel` | symlink to the packaged widget, made by `cpu-boss bar install` |
-| `~/.config/omarchy/shell.json` | bar layout; `cpu-boss.panel` sits in `bar.layout.right` before `omarchy.power` |
+| `~/.config/omarchy/plugins/io.github.clarkesp.cpu-boss` | symlink to the packaged widget, made by `cpu-boss bar install` (or a real folder, if the user added the plugin from Omarchy's plugin directory; bar install then uses it) |
+| `~/.config/omarchy/shell.json` | bar layout; `io.github.clarkesp.cpu-boss` sits in `bar.layout.right` before `omarchy.power` |
 | `/usr/share/applications/cpu-boss.desktop` | launcher entry (`Exec=cpu-boss popup`) |
 | `/run/cpu-boss/socket`, `/run/cpu-boss/status.json` | live socket and status (gone when stopped) |
 | `/var/lib/cpu-boss/config.json`, `factory.json` | guard temperatures (`normalTemp`, `maxTemp`) and factory limits |

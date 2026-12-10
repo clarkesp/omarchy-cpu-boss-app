@@ -118,15 +118,26 @@ int sendAndPrint(const QJsonObject &message, bool json)
     return 0;
 }
 
+// The bar widget's id, as Omarchy's plugin directory wants it: namespaced
+// and permanent. 1.0 used "cpu-boss.panel" in a folder named cpu-boss-panel;
+// bar install moves an old bar over.
+constexpr auto PluginId = "io.github.clarkesp.cpu-boss";
+constexpr auto LegacyId = "cpu-boss.panel";
+
 QString pluginSource()
 {
     const QString overridden = qEnvironmentVariable("CPU_BOSS_PLUGIN_DIR");
     return overridden.isEmpty() ? QStringLiteral("/usr/share/cpu-boss/omarchy-plugin/cpu-boss-panel") : overridden;
 }
 
+QString pluginsDir()
+{
+    return QDir::homePath() + "/.config/omarchy/plugins";
+}
+
 QString pluginTarget()
 {
-    return QDir::homePath() + "/.config/omarchy/plugins/cpu-boss-panel";
+    return pluginsDir() + "/" + PluginId;
 }
 
 int runQuiet(const QString &program, const QStringList &arguments, QString *output = nullptr)
@@ -141,34 +152,57 @@ int runQuiet(const QString &program, const QStringList &arguments, QString *outp
     return process.exitStatus() == QProcess::NormalExit ? process.exitCode() : -1;
 }
 
+bool haveOmarchy()
+{
+    return !QStandardPaths::findExecutable("omarchy").isEmpty();
+}
+
+// Takes a 1.0 widget (id cpu-boss.panel, a link named cpu-boss-panel) off
+// the bar. Only a link is removed: a real folder is someone's own copy.
+void removeLegacyWidget()
+{
+    const QString legacy = pluginsDir() + "/cpu-boss-panel";
+    if (!QFileInfo(legacy).isSymLink())
+        return;
+    if (haveOmarchy())
+        runQuiet("omarchy", {"plugin", "disable", LegacyId});
+    QFile::remove(legacy);
+}
+
 int barInstall()
 {
+    removeLegacyWidget();
     const QString source = pluginSource();
     const QString target = pluginTarget();
-    if (!QFileInfo::exists(source + "/manifest.json"))
-        return fail(QStringLiteral("The bar widget is missing from %1. Reinstall the cpu-boss package.").arg(source));
-
     const QFileInfo existing(target);
     if (existing.isSymLink()) {
         QFile::remove(target);
     } else if (existing.exists()) {
-        return fail(QStringLiteral("%1 already exists and is not the packaged widget; move it away first.").arg(target));
+        // Added from Omarchy's plugin directory (omarchy plugin add): the
+        // same widget, kept up to date by omarchy plugin update. Use it.
+        if (JsonFile::read(target + "/manifest.json").value("id").toString() != PluginId)
+            return fail(QStringLiteral("%1 already exists and is not the CPU Boss widget; move it away first.").arg(target));
+        out() << "Using the CPU Boss widget already in " << target << "\n";
     }
-    QDir().mkpath(QFileInfo(target).absolutePath());
-    // A link rather than a copy, so a package update updates the widget too.
-    if (!QFile::link(source, target))
-        return fail(QStringLiteral("Could not link %1 to %2.").arg(target, source));
-    out() << "Linked the bar widget into " << target << "\n";
+    if (!existing.exists() || existing.isSymLink()) {
+        if (!QFileInfo::exists(source + "/manifest.json"))
+            return fail(QStringLiteral("The bar widget is missing from %1. Reinstall the cpu-boss package.").arg(source));
+        QDir().mkpath(pluginsDir());
+        // A link rather than a copy, so a package update updates the widget too.
+        if (!QFile::link(source, target))
+            return fail(QStringLiteral("Could not link %1 to %2.").arg(target, source));
+        out() << "Linked the bar widget into " << target << "\n";
+    }
 
-    if (QStandardPaths::findExecutable("omarchy-shell").isEmpty()) {
+    if (QStandardPaths::findExecutable("omarchy-shell").isEmpty() || !haveOmarchy()) {
         out() << "Omarchy's shell is not installed, so the widget is linked but not placed on a bar.\n";
         out().flush();
         return 0;
     }
     QString output;
     runQuiet("omarchy-shell", {"shell", "rescanPlugins"});
-    if (runQuiet("omarchy", {"plugin", "enable", "cpu-boss.panel", "--section", "right", "--before", "omarchy.power"}, &output) != 0
-        && runQuiet("omarchy", {"plugin", "enable", "cpu-boss.panel", "--section", "right"}, &output) != 0)
+    if (runQuiet("omarchy", {"plugin", "enable", PluginId, "--section", "right", "--before", "omarchy.power"}, &output) != 0
+        && runQuiet("omarchy", {"plugin", "enable", PluginId, "--section", "right"}, &output) != 0)
         return fail(QStringLiteral("The widget is linked, but Omarchy did not put it on the bar: %1").arg(output));
     out() << "CPU Boss is on the bar, to the left of the power icon.\n";
     out().flush();
@@ -177,8 +211,9 @@ int barInstall()
 
 int barUninstall()
 {
-    if (!QStandardPaths::findExecutable("omarchy").isEmpty())
-        runQuiet("omarchy", {"plugin", "disable", "cpu-boss.panel"});
+    removeLegacyWidget();
+    if (haveOmarchy())
+        runQuiet("omarchy", {"plugin", "disable", PluginId});
 
     const QFileInfo existing(pluginTarget());
     if (existing.isSymLink()) {
@@ -187,7 +222,8 @@ int barUninstall()
             runQuiet("omarchy-shell", {"shell", "rescanPlugins"});
         out() << "Took CPU Boss off the bar.\n";
     } else if (existing.exists()) {
-        return fail(QStringLiteral("%1 is not the packaged widget, so it was left alone.").arg(pluginTarget()));
+        out() << "Took CPU Boss off the bar. It was added from Omarchy's plugin directory; "
+              << "remove it with: omarchy plugin remove " << PluginId << "\n";
     } else {
         out() << "CPU Boss was not on the bar.\n";
     }

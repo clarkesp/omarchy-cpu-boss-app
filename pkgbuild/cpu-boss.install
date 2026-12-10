@@ -16,6 +16,6 @@ pre_remove() {
 
 post_remove() {
   echo ":: CPU Boss is removed and the CPU is back on its factory limits."
-  echo ":: Each user can take the icon off the bar with: omarchy plugin disable cpu-boss.panel"
+  echo ":: Each user can take the icon off the bar with: cpu-boss bar uninstall"
   echo ":: Saved settings are kept in /var/lib/cpu-boss; delete that folder to forget them."
 }

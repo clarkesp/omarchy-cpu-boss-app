@@ -77,7 +77,7 @@ void Backend::refresh()
 
 void Backend::checkBar()
 {
-    const bool linked = QFileInfo::exists(QDir::homePath() + "/.config/omarchy/plugins/cpu-boss-panel/manifest.json");
+    const bool linked = QFileInfo::exists(QDir::homePath() + "/.config/omarchy/plugins/io.github.clarkesp.cpu-boss/manifest.json");
     if (linked != m_onBar) {
         m_onBar = linked;
         emit onBarChanged();

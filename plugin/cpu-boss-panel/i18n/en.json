@@ -1,7 +1,7 @@
 {
   "title": "CPU Boss",
   "notRunning": "Service not running",
-  "notRunningHelp": "Start it from a terminal with: sudo systemctl enable --now cpu-boss",
+  "notRunningHelp": "Needs the CPU Boss service: github.com/clarkesp/omarchy-cpu-boss-app. If it is installed, start it with: sudo systemctl enable --now cpu-boss",
   "guardOff": "Power-saver · guard off",
   "keeping": "Guard keeping it under %1 °C",
   "cooling": "Cooling to %1 °C",
@@ -9,11 +9,11 @@
   "power": "Power",
   "powerNow": "Power cap now",
   "throttles": "Throttles since boot",
-  "quietDetail": "Power saver, guard off",
+  "quietDetail": "Guard off",
   "under": "Held under %1 °C",
-  "bootsQuiet": "every boot starts in Quiet",
+  "bootsQuiet": "every boot starts in Power-saver",
   "openApp": "Open CPU Boss",
   "fan": "Fan",
-  "fanNotReported": "Run by the firmware, speed not reported",
+  "fanNotReported": "Not reported",
   "powerProfile": "Power profile"
 }

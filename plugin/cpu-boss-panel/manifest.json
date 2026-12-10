@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "id": "cpu-boss.panel",
+  "id": "io.github.clarkesp.cpu-boss",
   "name": "CPU Boss",
   "version": "1.1.0",
   "author": "clarkesp",
