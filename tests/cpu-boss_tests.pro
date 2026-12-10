@@ -1,4 +1,4 @@
-QT += core gui quick quickcontrols2 testlib network concurrent
+QT += core gui quick quickcontrols2 testlib network concurrent dbus
 CONFIG += c++20 testcase
 TARGET = cpu-boss_tests
 TEMPLATE = app

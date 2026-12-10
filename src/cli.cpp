@@ -9,11 +9,13 @@
 #include <QProcess>
 #include <QStandardPaths>
 #include <QTextStream>
+#include <QThread>
 
 #include <cmath>
 
 #include "client.h"
 #include "daemon.h"
+#include "settings.h"
 
 namespace {
 
@@ -37,24 +39,24 @@ int fail(const QString &message)
 
 void usage()
 {
-    out() << "CPU Boss " << CPU_BOSS_VERSION << " - keep the CPU under a temperature you choose\n"
+    out() << "CPU Boss " << CPU_BOSS_VERSION << " - three modes for the CPU, each with a temperature guard\n"
           << "\n"
           << "Usage: cpu-boss [command]\n"
           << "\n"
           << "  open                     Open the CPU Boss window (the default)\n"
           << "  popup                    Open it as a floating window in the middle of the screen\n"
-          << "  status [--json]          Temperature, speed, power, and the limits in force\n"
-          << "  on | off                 Switch the limits on, or back to the factory limits\n"
-          << "  set <key>=<value>...     Change limits:\n"
-          << "                             temp-limit=80     degrees C (60-95)\n"
-          << "                             power-limit=20    watts, or off\n"
-          << "                             max-speed=2.5     GHz, or off\n"
-          << "  preset quiet|balanced|full\n"
+          << "  status [--json]          Mode, temperature, speed, power\n"
+          << "  mode quiet|normal|max    Switch mode for this session:\n"
+          << "                             quiet   power-saver profile, guard off\n"
+          << "                             normal  balanced profile, held under normal-temp\n"
+          << "                             max     performance profile, held under max-temp\n"
+          << "  set <key>=<value>...     The guard's temperatures, in degrees C (60-95):\n"
+          << "                             normal-temp=80  max-temp=90\n"
           << "  bar install | uninstall  Put the CPU Boss icon on the Omarchy bar, or take it off\n"
           << "  daemon                   Run the service (systemd does this)\n"
           << "  version                  Print the version\n"
           << "\n"
-          << "Add --json to on, off, set, and preset to print the new status as JSON.\n";
+          << "Add --json to status, mode, and set to print the status as JSON.\n";
     out().flush();
 }
 
@@ -63,41 +65,35 @@ QString number(double value, int decimals)
     return QString::number(value, 'f', decimals);
 }
 
+QString modeTitle(const QString &mode)
+{
+    if (mode == Mode::Quiet) return "Quiet";
+    if (mode == Mode::Normal) return "Normal";
+    if (mode == Mode::Max) return "Max";
+    return "Unknown mode";
+}
+
 void printStatus(const QJsonObject &status)
 {
-    const QJsonObject settings = status.value("settings").toObject();
-    const QJsonObject hardware = status.value("hardware").toObject();
-    const bool enabled = status.value("enabled").toBool();
-
-    QString headline = enabled
-        ? (status.value("holding").toBool() ? QStringLiteral("on, cooling the CPU down to %1 °C")
-                                            : QStringLiteral("on, keeping the CPU under %1 °C"))
-              .arg(settings.value("tempLimit").toInt())
-        : QStringLiteral("off, the CPU runs on its factory limits");
+    const QString mode = status.value("mode").toString();
+    const QString profile = status.value("profile").toString();
+    QString headline = modeTitle(mode) + " (" + (profile.isEmpty() ? QStringLiteral("power profile unknown") : profile + " profile") + "), ";
+    if (!status.value("guard").toBool())
+        headline += "guard off";
+    else
+        headline += (status.value("holding").toBool() ? QStringLiteral("cooling the CPU down to %1 °C")
+                                                      : QStringLiteral("guard keeping the CPU under %1 °C"))
+                        .arg(status.value("tempLimit").toInt());
     out() << "CPU Boss " << status.value("version").toString() << ": " << headline << "\n\n";
 
     const QJsonValue temperature = status.value("temperature");
     out() << "Temperature  " << (temperature.isDouble() ? number(temperature.toDouble(), 1) + " °C" : "unknown") << "\n";
-
-    out() << "Speed        " << number(status.value("speed").toInt() / 1000.0, 2) << " GHz";
-    if (hardware.value("speedControl").toBool()) {
-        const int cap = settings.value("maxSpeed").toInt();
-        out() << "  (cap " << (cap > 0 ? number(cap / 1000.0, 1) + " GHz" : QStringLiteral("none"))
-              << (enabled || cap <= 0 ? "" : " when on") << ")";
-    }
-    out() << "\n";
+    out() << "Speed        " << number(status.value("speed").toInt() / 1000.0, 2) << " GHz\n";
 
     const QJsonValue power = status.value("power");
     out() << "Power        " << (power.isDouble() ? number(power.toDouble(), 1) + " W" : "unknown");
-    if (hardware.value("powerControl").toBool()) {
-        const double cap = settings.value("powerLimit").toDouble();
-        out() << "  (cap " << (cap > 0 ? number(cap, 1) + " W" : QStringLiteral("none"));
-        if (!enabled && cap > 0)
-            out() << " when on";
-        if (enabled)
-            out() << ", in force now " << number(status.value("appliedPowerLimit").toDouble(), 1) << " W";
-        out() << ")";
-    }
+    if (status.value("holding").toBool() && status.value("hardware").toObject().value("powerControl").toBool())
+        out() << "  (held at " << number(status.value("appliedPowerLimit").toDouble(), 1) << " W to stay cool)";
     out() << "\n";
 
     const QJsonValue fan = status.value("fanSpeed");
@@ -112,6 +108,12 @@ void printStatus(const QJsonObject &status)
     out().flush();
 }
 
+void printJson(const QJsonObject &status)
+{
+    out() << QJsonDocument(status).toJson(QJsonDocument::Compact) << "\n";
+    out().flush();
+}
+
 int sendAndPrint(const QJsonObject &message, bool json)
 {
     QString error;
@@ -119,16 +121,14 @@ int sendAndPrint(const QJsonObject &message, bool json)
     if (reply.isEmpty() || !reply.value("ok").toBool())
         return fail(error);
     const QJsonObject status = reply.value("status").toObject();
-    if (json) {
-        out() << QJsonDocument(status).toJson(QJsonDocument::Compact) << "\n";
-        out().flush();
-    } else {
+    if (json)
+        printJson(status);
+    else
         printStatus(status);
-    }
     return 0;
 }
 
-// temp-limit=80 power-limit=off max-speed=2.5 into the service's keys.
+// normal-temp=80 max-temp=90 into the service's keys.
 bool parseSettings(const QStringList &pairs, QJsonObject *settings, QString *error)
 {
     for (const QString &pair : pairs) {
@@ -138,33 +138,23 @@ bool parseSettings(const QStringList &pairs, QJsonObject *settings, QString *err
             return false;
         }
         const QString key = pair.left(equals).trimmed();
-        const QString value = pair.mid(equals + 1).trimmed();
-        const bool off = value == "off" || value == "none";
-        bool ok = off;
-        const double numeric = off ? 0 : value.toDouble(&ok);
-        if (key == "enabled") {
-            settings->insert("enabled", value);
-            continue;
-        }
+        bool ok = false;
+        const double numeric = pair.mid(equals + 1).trimmed().toDouble(&ok);
         if (!ok) {
             *error = QStringLiteral("Not a number: %1").arg(pair);
             return false;
         }
-        if (key == "temp-limit") {
-            settings->insert("tempLimit", numeric);
-        } else if (key == "power-limit") {
-            settings->insert("powerLimit", numeric);
-        } else if (key == "max-speed") {
-            // GHz on the command line; MHz to the service. A number that is
-            // already in MHz (2500) is taken as it is.
-            settings->insert("maxSpeed", numeric < 100 ? std::round(numeric * 1000) : numeric);
+        if (key == "normal-temp") {
+            settings->insert("normalTemp", numeric);
+        } else if (key == "max-temp") {
+            settings->insert("maxTemp", numeric);
         } else {
-            *error = QStringLiteral("Unknown setting: %1 (use temp-limit, power-limit, or max-speed)").arg(key);
+            *error = QStringLiteral("Unknown setting: %1 (use normal-temp or max-temp)").arg(key);
             return false;
         }
     }
     if (settings->isEmpty()) {
-        *error = "Nothing to set. Example: cpu-boss set temp-limit=80";
+        *error = "Nothing to set. Example: cpu-boss set normal-temp=80";
         return false;
     }
     return true;
@@ -288,6 +278,43 @@ int popup()
     return started ? 0 : fail("Could not open the CPU Boss window.");
 }
 
+// Switches the power profile for this session and waits for the service to
+// follow it. It calls powerprofilesctl rather than omarchy-powerprofiles-set,
+// on purpose: Omarchy's command also remembers the profile and puts it back
+// at the next login, and CPU Boss starts every day in quiet (power-saver).
+int setMode(const QString &mode, bool json)
+{
+    const QString profile = Mode::profileFor(mode);
+    if (profile.isEmpty())
+        return fail("Name one mode: quiet, normal, or max.");
+
+    QString output;
+    if (runQuiet("powerprofilesctl", {"set", profile}, &output) != 0)
+        return fail(QStringLiteral("Could not switch to the %1 profile: %2").arg(profile, output.isEmpty() ? "is power-profiles-daemon installed?" : output));
+    // Omarchy's own bar shows the profile; tell it, as Omarchy's command does.
+    if (!QStandardPaths::findExecutable("omarchy-shell").isEmpty())
+        runQuiet("omarchy-shell", {"-q", "battery", "refreshPowerProfile"});
+
+    // The service reads the profile every half second.
+    QJsonObject status;
+    QString error;
+    for (int i = 0; i < 20; ++i) {
+        const QJsonObject reply = Client::request({{"cmd", "status"}}, &error);
+        status = reply.value("status").toObject();
+        if (reply.isEmpty() || status.value("mode").toString() == mode)
+            break;
+        QThread::msleep(150);
+    }
+    if (status.isEmpty())
+        return fail(QStringLiteral("Switched to the %1 profile, but the CPU Boss service is not running, so nothing guards the temperature: %2")
+                        .arg(profile, error));
+    if (json)
+        printJson(status);
+    else
+        printStatus(status);
+    return status.value("mode").toString() == mode ? 0 : fail("The service has not picked up the new profile yet.");
+}
+
 int runDaemon(const QStringList &arguments)
 {
     Daemon::Options options;
@@ -336,19 +363,19 @@ int Cli::run(const QStringList &all)
     }
     if (command == "status")
         return sendAndPrint({{"cmd", "status"}}, json);
-    if (command == "on" || command == "off")
-        return sendAndPrint({{"cmd", "set"}, {"settings", QJsonObject{{"enabled", command == "on"}}}}, json);
+    if (command == "mode") {
+        if (arguments.size() != 1)
+            return fail("Name one mode: quiet, normal, or max.");
+        return setMode(arguments.first(), json);
+    }
+    if (command == "on" || command == "off" || command == "preset")
+        return fail("CPU Boss 1.1 has modes instead: cpu-boss mode quiet, normal, or max.");
     if (command == "set") {
         QJsonObject settings;
         QString error;
         if (!parseSettings(arguments, &settings, &error))
             return fail(error);
         return sendAndPrint({{"cmd", "set"}, {"settings", settings}}, json);
-    }
-    if (command == "preset") {
-        if (arguments.size() != 1)
-            return fail("Name one preset: quiet, balanced, or full.");
-        return sendAndPrint({{"cmd", "preset"}, {"name", arguments.first()}}, json);
     }
     if (command == "bar") {
         const QString action = arguments.value(0);

@@ -22,9 +22,10 @@ ApplicationWindow {
     readonly property var status: backend.status
     readonly property var settings: status.settings || ({})
     readonly property var hardware: status.hardware || ({})
-    readonly property bool enabled: status.enabled === true
+    readonly property string mode: status.mode || ""
+    readonly property bool guard: status.guard === true
     readonly property real temperature: typeof status.temperature === "number" ? status.temperature : -1
-    readonly property int tempLimit: settings.tempLimit || 85
+    readonly property int tempLimit: status.tempLimit || 0
 
     // Numbers in the language's own separators; reading translator.language
     // makes every binding that calls this re-render on a language switch.
@@ -36,17 +37,16 @@ ApplicationWindow {
     function temperatureColor(t) {
         if (t < 0) return "#808080"
         if (t >= 95) return "#ff5c57"
-        if (enabled && t >= tempLimit) return "#ffb454"
+        if (guard && t >= tempLimit) return "#ffb454"
         return theme.accent
     }
 
     Shortcut { sequence: "?"; context: Qt.ApplicationShortcut; onActivated: win.helpVisible = !win.helpVisible }
     Shortcut { sequence: "Esc"; context: Qt.ApplicationShortcut; enabled: win.helpVisible; onActivated: win.helpVisible = false }
     Shortcut { sequence: "Q"; context: Qt.ApplicationShortcut; onActivated: Qt.quit() }
-    Shortcut { sequence: "Space"; context: Qt.ApplicationShortcut; enabled: backend.connected; onActivated: backend.setEnabled(!win.enabled) }
-    Shortcut { sequence: "1"; context: Qt.ApplicationShortcut; enabled: backend.connected; onActivated: backend.applyPreset("quiet") }
-    Shortcut { sequence: "2"; context: Qt.ApplicationShortcut; enabled: backend.connected; onActivated: backend.applyPreset("balanced") }
-    Shortcut { sequence: "3"; context: Qt.ApplicationShortcut; enabled: backend.connected; onActivated: backend.applyPreset("full") }
+    Shortcut { sequence: "1"; context: Qt.ApplicationShortcut; enabled: backend.connected; onActivated: backend.setMode("quiet") }
+    Shortcut { sequence: "2"; context: Qt.ApplicationShortcut; enabled: backend.connected; onActivated: backend.setMode("normal") }
+    Shortcut { sequence: "3"; context: Qt.ApplicationShortcut; enabled: backend.connected; onActivated: backend.setMode("max") }
 
     // Right-to-left languages mirror the window; the Translator sets the
     // application's layout direction.
@@ -87,18 +87,10 @@ ApplicationWindow {
                             opacity: 0.65
                             font.pixelSize: 13
                             text: !backend.connected ? qsTr("Service not running")
-                                : !win.enabled ? qsTr("Off: the CPU runs on its factory limits")
+                                : !win.guard ? qsTr("Quiet: power-saver profile, guard off")
                                 : status.holding ? qsTr("Cooling down to %1 °C").arg(win.tempLimit)
-                                : qsTr("Keeping the CPU under %1 °C").arg(win.tempLimit)
+                                : qsTr("Guard keeping the CPU under %1 °C").arg(win.tempLimit)
                         }
-                    }
-
-                    Switch {
-                        id: powerSwitch
-                        enabled: backend.connected
-                        checked: win.enabled
-                        onToggled: backend.setEnabled(checked)
-                        Accessible.name: qsTr("CPU Boss on")
                     }
                 }
 
@@ -178,7 +170,7 @@ ApplicationWindow {
                             Behavior on width { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
                         }
                         Rectangle {
-                            visible: win.enabled
+                            visible: win.guard
                             width: 2
                             height: parent.height + 8
                             anchors.verticalCenter: parent.verticalCenter
@@ -189,7 +181,7 @@ ApplicationWindow {
                     }
 
                     Label {
-                        visible: win.enabled && status.holding === true && hardware.powerControl === true
+                        visible: win.guard && status.holding === true && hardware.powerControl === true
                         Layout.fillWidth: true
                         wrapMode: Text.WordWrap
                         opacity: 0.65
@@ -200,63 +192,7 @@ ApplicationWindow {
 
                 MenuSeparator { Layout.fillWidth: true; visible: backend.connected }
 
-                // ---------- Limits ----------
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    Layout.leftMargin: 24
-                    Layout.rightMargin: 24
-                    spacing: 6
-                    visible: backend.connected
-                    enabled: backend.connected
-
-                    Label { text: qsTr("LIMITS"); font.pixelSize: 11; font.bold: true; font.letterSpacing: 1.2; opacity: 0.6 }
-
-                    LimitSlider {
-                        label: qsTr("Maximum temperature")
-                        from: hardware.tempMinimum || 60
-                        to: hardware.tempMaximum || 95
-                        stepSize: 1
-                        current: win.tempLimit
-                        format: function(v) { return qsTr("%1 °C").arg(win.fmt(v, 0)) }
-                        onCommitted: function(v) { backend.setTempLimit(Math.round(v)) }
-                    }
-
-                    LimitSlider {
-                        visible: hardware.powerControl === true
-                        label: qsTr("Power limit")
-                        from: hardware.powerMinimum || 5
-                        to: hardware.powerMaximum || 45
-                        stepSize: 1
-                        // 0 means no cap, shown at the right end of the track.
-                        current: settings.powerLimit > 0 ? settings.powerLimit : to
-                        format: function(v) { return v >= to ? qsTr("No cap") : qsTr("%1 W").arg(win.fmt(v, 0)) }
-                        onCommitted: function(v) { backend.setPowerLimit(v >= to ? 0 : v) }
-                    }
-
-                    LimitSlider {
-                        visible: hardware.speedControl === true
-                        label: qsTr("Maximum speed")
-                        from: Math.max(800, hardware.speedMinimum || 800)
-                        to: hardware.speedMaximum || 4000
-                        stepSize: 100
-                        current: settings.maxSpeed > 0 ? settings.maxSpeed : to
-                        format: function(v) { return v >= to ? qsTr("No cap") : qsTr("%1 GHz").arg(win.fmt(v / 1000, 1)) }
-                        onCommitted: function(v) { backend.setMaxSpeed(v >= to ? 0 : Math.round(v)) }
-                    }
-
-                    Label {
-                        visible: !win.enabled
-                        Layout.fillWidth: true
-                        wrapMode: Text.WordWrap
-                        opacity: 0.55
-                        font.pixelSize: 12
-                        text: qsTr("Limits are saved now and take effect when CPU Boss is on.")
-                    }
-                }
-
-                MenuSeparator { Layout.fillWidth: true; visible: backend.connected }
-
-                // ---------- Presets ----------
+                // ---------- Modes ----------
                 ColumnLayout {
                     Layout.fillWidth: true
                     Layout.leftMargin: 24
@@ -264,27 +200,35 @@ ApplicationWindow {
                     spacing: 6
                     visible: backend.connected
 
-                    Label { text: qsTr("PRESETS"); font.pixelSize: 11; font.bold: true; font.letterSpacing: 1.2; opacity: 0.6 }
+                    Label { text: qsTr("MODE"); font.pixelSize: 11; font.bold: true; font.letterSpacing: 1.2; opacity: 0.6 }
 
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 8
                         Repeater {
                             model: [
-                                { name: "quiet", title: qsTr("Quiet"), detail: qsTr("75 °C · 15 W") },
-                                { name: "balanced", title: qsTr("Balanced"), detail: qsTr("85 °C · 25 W") },
-                                { name: "full", title: qsTr("Full"), detail: qsTr("95 °C · no cap") }
+                                { name: "quiet", title: qsTr("Quiet"), detail: qsTr("Power saver") },
+                                { name: "normal", title: qsTr("Normal"), detail: qsTr("Under %1 °C").arg(win.settings.normalTemp || 80) },
+                                { name: "max", title: qsTr("Max"), detail: qsTr("Under %1 °C").arg(win.settings.maxTemp || 90) }
                             ]
                             Button {
                                 required property var modelData
                                 Layout.fillWidth: true
                                 Layout.preferredWidth: 1
-                                flat: false
+                                highlighted: win.mode === modelData.name
                                 text: modelData.title + "\n" + modelData.detail
                                 font.capitalization: Font.MixedCase
-                                onClicked: backend.applyPreset(modelData.name)
+                                onClicked: backend.setMode(modelData.name)
                             }
                         }
+                    }
+
+                    Label {
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        opacity: 0.55
+                        font.pixelSize: 12
+                        text: qsTr("Every boot starts in Quiet.")
                     }
                 }
 
@@ -326,10 +270,9 @@ ApplicationWindow {
 
                 Repeater {
                     model: [
-                        ["Space", qsTr("Switch CPU Boss on or off")],
-                        ["1", qsTr("Quiet preset")],
-                        ["2", qsTr("Balanced preset")],
-                        ["3", qsTr("Full preset")],
+                        ["1", qsTr("Quiet mode")],
+                        ["2", qsTr("Normal mode")],
+                        ["3", qsTr("Max mode")],
                         ["?", qsTr("Show or hide shortcuts")],
                         ["Q", qsTr("Quit")]
                     ]
@@ -354,47 +297,5 @@ ApplicationWindow {
         spacing: 10
         Label { text: parent.label; opacity: 0.6; font.pixelSize: 13 }
         Label { text: parent.value; font.pixelSize: 13; font.bold: true; Layout.minimumWidth: 64; horizontalAlignment: Text.AlignRight }
-    }
-
-    component LimitSlider: ColumnLayout {
-        id: limit
-        property string label: ""
-        property real from: 0
-        property real to: 1
-        property real stepSize: 1
-        property real current: 0
-        property var format: function(v) { return String(v) }
-        signal committed(real value)
-
-        Layout.fillWidth: true
-        spacing: 0
-
-        RowLayout {
-            Layout.fillWidth: true
-            Label { text: limit.label; Layout.fillWidth: true; elide: Text.ElideRight }
-            Label {
-                text: limit.format(slider.pressed ? slider.value : limit.current)
-                font.bold: true
-            }
-        }
-
-        Slider {
-            id: slider
-            Layout.fillWidth: true
-            from: limit.from
-            to: limit.to
-            stepSize: limit.stepSize
-            snapMode: Slider.SnapAlways
-            // Follows the service except while the user holds the knob.
-            Binding on value { value: limit.current; when: !slider.pressed }
-            // The range arrives with the first status, after the value; a
-            // value clamped to the old range would otherwise stay clamped.
-            onToChanged: if (!pressed) value = limit.current
-            onFromChanged: if (!pressed) value = limit.current
-            onPressedChanged: if (!pressed && value !== limit.current) limit.committed(value)
-            Keys.onReleased: function(event) {
-                if (event.key === Qt.Key_Left || event.key === Qt.Key_Right) limit.committed(value)
-            }
-        }
     }
 }

@@ -20,15 +20,15 @@ function number(value, fallback) {
   return typeof value === "number" && isFinite(value) ? value : fallback
 }
 
-// "hot" past the user's limit while CPU Boss is on, "critical" near the
-// silicon's own limit whether it is on or not.
+// "hot" past the mode's limit while the guard is on, "critical" near the
+// silicon's own limit in any mode.
 function heat(status) {
   if (!status) return "unknown"
   var t = number(status.temperature, -1)
   if (t < 0) return "unknown"
   if (t >= 95) return "critical"
-  var limit = status.settings ? number(status.settings.tempLimit, 85) : 85
-  if (status.enabled && t >= limit) return "hot"
+  var limit = number(status.tempLimit, 0)
+  if (status.guard === true && limit > 0 && t >= limit) return "hot"
   return "normal"
 }
 

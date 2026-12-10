@@ -1,10 +1,10 @@
-QT += core gui qml quick quickcontrols2 network concurrent
+QT += core gui qml quick quickcontrols2 network concurrent dbus
 
 CONFIG += c++20 release
 TARGET = cpu-boss
 TEMPLATE = app
 
-VERSION = 1.0.0
+VERSION = 1.1.0
 DEFINES += CPU_BOSS_VERSION=\\\"$$VERSION\\\"
 
 HEADERS += \

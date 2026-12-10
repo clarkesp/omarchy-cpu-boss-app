@@ -6,6 +6,8 @@
 #include <QObject>
 #include <QTimer>
 
+#include <functional>
+
 #include "controller.h"
 #include "hardware.h"
 #include "settings.h"
@@ -19,9 +21,11 @@
 // the wheel group, checked from the socket's peer credentials, the same
 // people Omarchy lets use sudo.
 //
-// When it is switched off or stopped, it writes back the limits the
-// firmware had when CPU Boss first ran, so removing it leaves the machine
-// as it found it.
+// It follows the Omarchy power profile (see Mode in settings.h): in quiet
+// (power-saver) the guard is off and the firmware's limits stand; in normal
+// and max it holds the package under that mode's temperature. When the guard
+// is off or the service stops, it writes back the limits the firmware had
+// when CPU Boss first ran, so removing it leaves the machine as it found it.
 class Daemon : public QObject {
     Q_OBJECT
 
@@ -33,6 +37,9 @@ public:
         QString stateDirectory = "/var/lib/cpu-boss";
         bool requireWheel = true;
         int interval = 500;  // ms between temperature readings
+        // Returns the active power profile. Empty means ask
+        // power-profiles-daemon on the system bus; tests pass their own.
+        std::function<QString()> readProfile;
     };
 
     explicit Daemon(const Options &options, QObject *parent = nullptr);
@@ -48,6 +55,12 @@ public:
     QJsonObject status() const;
     QJsonObject handle(const QJsonObject &request, bool authorized);
     Settings settings() const { return m_settings; }
+    QString mode() const { return m_mode; }
+    bool guarding() const { return m_settings.limitFor(m_mode) > 0; }
+
+    // The active profile from power-profiles-daemon, or empty if it does not
+    // answer.
+    static QString profileFromBus();
 
     static bool peerIsAuthorized(qintptr socket);
     // Routes SIGTERM and SIGINT into a clean stop() and quit.
@@ -55,17 +68,19 @@ public:
 
 private:
     void loadFactoryLimits();
+    void followProfile();
     void configureController();
     void apply();
     void restoreFactory();
     void writeStatus();
     void onConnection();
-    Settings::Range range() const;
 
     Options m_options;
     Hardware m_hardware;
     Settings m_settings;
     Controller m_controller;
+    QString m_profile;
+    QString m_mode = QStringLiteral("unknown");
     QLocalServer m_server;
     QTimer m_timer;
 

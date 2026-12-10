@@ -2,25 +2,34 @@
 
 ![CPU Boss holding the CPU under 85 °C](docs/screenshot.png)
 
-**Keep the CPU under a temperature you choose, right from the Omarchy bar.**
+**Three modes for the CPU, right from the Omarchy bar, each one guarded.**
 
 Some machines, small mini PCs especially, let the CPU jump to 100 °C the
 moment one core gets busy, then throttle hard to cool down. CPU Boss puts a
-chip icon with the live temperature in the Omarchy top bar. Click it to set:
+chip icon with the live temperature in the Omarchy top bar. Click it and
+pick a mode:
 
-- **Maximum temperature** (60–95 °C). CPU Boss keeps the package under it,
-  lowering the power cap when it gets too warm and raising it again once it
-  has cooled.
-- **Power limit** (watts). A hard cap on what the CPU may draw, bursts
-  included. This is the lever that stops the sudden spikes.
-- **Maximum speed** (GHz). A ceiling on core frequency.
-- **Presets**: Quiet (75 °C, 15 W), Balanced (85 °C, 25 W), Full (95 °C, no cap).
-- **On / off**. Off means the CPU runs exactly as the firmware set it.
+| Mode       | Omarchy power profile | Temperature guard          |
+|------------|-----------------------|----------------------------|
+| **Quiet**  | power-saver           | off (the profile keeps it cool) |
+| **Normal** | balanced              | holds the CPU under 80 °C  |
+| **Max**    | performance           | holds the CPU under 90 °C  |
 
-It also shows the speed, power draw and **fan speed** (in RPM, where the
-machine reports it).
+The button switches the power profile; the CPU Boss service sees the change
+and guards the temperature to match, lowering the power cap when it gets too
+warm and raising it again once it has cooled. It follows the profile however
+it was chosen, Omarchy's own menu included, so Normal and Max never run
+unguarded.
 
-Version **1.0.0**.
+**Every boot starts in Quiet.** The buttons switch the profile for the day
+only, so Omarchy keeps power-saver as the profile it restores at login.
+Choosing a profile from Omarchy's own menu remembers it across reboots, as
+Omarchy always has; the guard still follows it.
+
+The panel also shows the speed, power draw, **fan speed** (in RPM, where the
+machine reports it), and when the guard is actively cooling.
+
+Version **1.1.0**.
 
 ## Is it safe?
 
@@ -29,13 +38,13 @@ limits, never faster or hotter:
 
 - Every value is checked against what the hardware reports before it is
   written, and the factory limits are recorded the first time it runs.
-- Turning it off, stopping the service, or uninstalling the package writes
+- Quiet mode, stopping the service, or uninstalling the package writes
   those factory limits back.
 - The CPU's own protection at 100 °C keeps working whatever CPU Boss does.
 - It never touches the fan, voltages, or the BIOS.
 
-The worst a bad setting can do is make the machine slow, and switching
-CPU Boss off undoes it.
+The worst a bad setting can do is make the machine slow, and Quiet mode
+undoes it.
 
 ## Install
 
@@ -49,9 +58,8 @@ That builds and installs the `cpu-boss` package (and runs the tests while it
 builds), starts the service, and puts the icon on the bar to the left of the
 power icon. It asks for your password for `pacman` and `systemctl`.
 
-CPU Boss starts with the computer, and always starts **off**: installing it,
-or booting, changes nothing about the CPU until you switch it on. The limits
-you last chose are kept, ready for when you do.
+CPU Boss starts with the computer. It needs `power-profiles-daemon`, which
+Omarchy ships.
 
 If you install the package some other way (`pacman -U`, or from Omarchy's
 package repository), finish with:
@@ -73,10 +81,10 @@ limits back), and removes the package. Saved settings stay in
 
 ## Use
 
-**The bar.** Click the chip to open the panel, or right-click it to switch
-CPU Boss on or off. The temperature turns the bar's alert colour when it is
-over your limit. In the panel, arrow keys (or `h j k l`) move between rows,
-Left and Right nudge a slider, Enter activates, and Esc closes.
+**The bar.** Click the chip to open the panel and click a mode. The
+temperature turns the bar's alert colour when it is over the mode's limit.
+In the panel, arrow keys (or `h j k l`) move between rows and modes, Enter
+picks, and Esc closes.
 
 **The pop-up.** *Open CPU Boss* at the bottom of the panel, or *CPU Boss* in
 the app launcher (`Super + Space`), opens a window with the same controls,
@@ -84,10 +92,9 @@ floating in the middle of the screen.
 
 | Key     | Action                     |
 |---------|----------------------------|
-| `Space` | Switch CPU Boss on or off  |
-| `1`     | Quiet preset               |
-| `2`     | Balanced preset            |
-| `3`     | Full preset                |
+| `1`     | Quiet mode                 |
+| `2`     | Normal mode                |
+| `3`     | Max mode                   |
 | `?`     | Show or hide shortcuts     |
 | `Q`     | Quit                       |
 
@@ -96,10 +103,9 @@ success and 1 on failure, with the error on stderr, and `--json` prints the
 status as JSON.
 
 ```sh
-cpu-boss status                 # temperature, speed, power, fan, limits
-cpu-boss on                     # or: cpu-boss off
-cpu-boss set temp-limit=80 power-limit=20 max-speed=off
-cpu-boss preset quiet           # quiet | balanced | full
+cpu-boss status                 # mode, temperature, speed, power, fan
+cpu-boss mode normal            # quiet | normal | max
+cpu-boss set normal-temp=78 max-temp=88   # the guard's temperatures (60-95 °C)
 cpu-boss bar install            # or: cpu-boss bar uninstall
 cpu-boss popup                  # the window, floating in the middle of the screen
 cpu-boss version
@@ -115,24 +121,24 @@ One binary, three roles:
   (`/sys/class/powercap`). On machines without RAPL it adjusts the
   frequency cap (`cpufreq scaling_max_freq`) instead. It publishes a status
   file at `/run/cpu-boss/status.json` and answers on the socket
-  `/run/cpu-boss/socket`. Anyone may read the status. Changing settings
-  needs root or a member of the `wheel` group (the people Omarchy lets use
+  `/run/cpu-boss/socket`. Anyone may read the status. Changing the guard's
+  temperatures needs root or a member of the `wheel` group (the people Omarchy lets use
   `sudo`), checked from the socket's peer credentials.
-- `cpu-boss` and `cpu-boss open` are the window and the command line. They
-  only talk to the service.
+- `cpu-boss` and `cpu-boss open` are the window and the command line.
+  `cpu-boss mode` switches the profile with `powerprofilesctl`; everything
+  else talks to the service.
 - The bar widget (`plugin/cpu-boss-panel`, id `cpu-boss.panel`) is an
-  Omarchy shell plugin. It reads the status file and runs `cpu-boss` to
-  change settings.
+  Omarchy shell plugin. It reads the status file and runs `cpu-boss mode`
+  to switch modes.
 
 The service runs sandboxed (read-only system, no network, no home folders)
 and keeps its settings in `/var/lib/cpu-boss`.
 
 ### Hardware
 
-- **Intel CPUs with RAPL** (most from 2011 on): temperature, power cap, and
-  speed cap. Developed on a GMKtec M3 (Core i5-12450H).
-- **AMD and other CPUs**: temperature and speed cap. The temperature limit
-  works through the speed cap.
+- **Intel CPUs with RAPL** (most from 2011 on): the guard works through the
+  power cap. Developed on a GMKtec M3 (Core i5-12450H).
+- **AMD and other CPUs**: the guard works through the speed cap.
 - Some firmware locks the power limits. CPU Boss then shows the error the
   kernel gave in the panel instead of pretending it worked.
 

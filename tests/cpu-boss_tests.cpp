@@ -64,48 +64,36 @@ class CpuBossTests : public QObject {
     Q_OBJECT
 
 private slots:
-    void settingsClampToTheMachine()
+    void modesFollowTheProfile()
     {
-        Settings::Range range{45, 400, 4400};
+        QCOMPARE(Mode::fromProfile("power-saver"), QString("quiet"));
+        QCOMPARE(Mode::fromProfile("balanced"), QString("normal"));
+        QCOMPARE(Mode::fromProfile("performance"), QString("max"));
+        QCOMPARE(Mode::fromProfile(""), QString("unknown"));
+        QCOMPARE(Mode::profileFor("max"), QString("performance"));
+        QVERIFY(Mode::profileFor("turbo").isEmpty());
+
         Settings s;
-        s.tempLimit = 200;
-        s.powerLimit = 2;
-        s.maxSpeed = 100;
-        const Settings c = s.clamped(range);
-        QCOMPARE(c.tempLimit, Settings::TempMaximum);
-        QCOMPARE(c.powerLimit, Settings::PowerMinimum);
-        QCOMPARE(c.maxSpeed, 400);
-
-        s.powerLimit = 60;   // above the firmware's limit means no cap
-        s.maxSpeed = 9000;
-        QCOMPARE(s.clamped(range).powerLimit, 0.0);
-        QCOMPARE(s.clamped(range).maxSpeed, 0);
-
-        s.powerLimit = 20;   // a machine without power control has no cap
-        QCOMPARE(s.clamped({0, 400, 4400}).powerLimit, 0.0);
+        QCOMPARE(s.limitFor("quiet"), 0);         // guard off
+        QCOMPARE(s.limitFor("normal"), 80);
+        QCOMPARE(s.limitFor("max"), 90);
+        QCOMPARE(s.limitFor("unknown"), 80);      // unsure: guard as normal
     }
 
-    void settingsMergeAndReject()
+    void settingsClampAndReject()
     {
         Settings s;
         QString error;
-        QVERIFY(s.merge(QJsonObject{{"enabled", "on"}, {"tempLimit", 80}, {"powerLimit", "off"}}, &error));
-        QVERIFY(s.enabled);
-        QCOMPARE(s.tempLimit, 80);
-        QCOMPARE(s.powerLimit, 0.0);
-        QVERIFY(!s.merge(QJsonObject{{"fanSpeed", 100}}, &error));
-        QVERIFY(error.contains("fanSpeed"));
-        QVERIFY(!s.merge(QJsonObject{{"tempLimit", "hot"}}, &error));
-    }
+        QVERIFY(s.merge(QJsonObject{{"normalTemp", "75"}, {"maxTemp", 200}}, &error));
+        QCOMPARE(s.normalTemp, 75);
+        QCOMPARE(s.clamped().maxTemp, Settings::TempMaximum);
+        QVERIFY(!s.merge(QJsonObject{{"powerLimit", 20}}, &error));
+        QVERIFY(error.contains("powerLimit"));
+        QVERIFY(!s.merge(QJsonObject{{"normalTemp", "hot"}}, &error));
 
-    void presetsKeepTheSwitch()
-    {
-        Settings s;
-        QVERIFY(Settings::preset("quiet", &s));
-        QCOMPARE(s.tempLimit, 75);
-        QCOMPARE(s.powerLimit, 15.0);
-        QVERIFY(!s.enabled);
-        QVERIFY(!Settings::preset("turbo", &s));
+        // A 1.0 settings file loads as the defaults.
+        const Settings old = Settings::fromJson(QJsonObject{{"enabled", true}, {"tempLimit", 70}, {"powerLimit", 25}, {"maxSpeed", 2800}});
+        QCOMPARE(old, Settings());
     }
 
     void controllerStepsDownAndRecovers()
@@ -185,17 +173,19 @@ private slots:
         QVERIFY(startError.contains("neither"));
     }
 
-    void daemonAppliesHoldsAndRestores()
+    void daemonFollowsTheProfile()
     {
         QTemporaryDir dir;
         const QString sys = dir.path() + "/sys";
         makeFakeSys(sys);
+        QString profile = "power-saver";
         Daemon::Options options;
         options.sysRoot = sys;
         options.socketPath = dir.path() + "/run/socket";
         options.statusPath = dir.path() + "/run/status.json";
         options.stateDirectory = dir.path() + "/state";
         options.requireWheel = false;
+        options.readProfile = [&profile] { return profile; };
         const QString shortLimit = sys + "/class/powercap/intel-rapl:0/constraint_1_power_limit_uw";
         const QString longLimit = sys + "/class/powercap/intel-rapl:0/constraint_0_power_limit_uw";
         const QString maxFreq = sys + "/devices/system/cpu/cpufreq/policy0/scaling_max_freq";
@@ -206,37 +196,57 @@ private slots:
             QVERIFY2(daemon.start(&error), qPrintable(error));
             QVERIFY(QFile::exists(options.statusPath));
 
-            // Off by default: nothing changes.
-            QCOMPARE(value(shortLimit), 45000000);
-
-            // Changes need an administrator.
-            QJsonObject reply = daemon.handle({{"cmd", "set"}, {"settings", QJsonObject{{"enabled", true}}}}, false);
-            QVERIFY(!reply.value("ok").toBool());
-            QVERIFY(!daemon.settings().enabled);
-
-            reply = daemon.handle({{"cmd", "set"}, {"settings", QJsonObject{{"enabled", true}, {"powerLimit", 20}, {"maxSpeed", 3200}}}}, true);
-            QVERIFY(reply.value("ok").toBool());
-            QCOMPARE(value(shortLimit), 20000000);
-            QCOMPARE(value(longLimit), 20000000);
-            QCOMPARE(value(maxFreq), 3200000);
-
-            // Hot: the controller pulls the power cap down.
-            setTemperature(sys, 90);
+            // Quiet: guard off, factory limits, even when hot.
+            QCOMPARE(daemon.mode(), QString("quiet"));
+            QVERIFY(!daemon.guarding());
+            setTemperature(sys, 92);
             for (int i = 0; i < 3; ++i) daemon.tick();
-            QCOMPARE(value(shortLimit), 11000000);
+            QCOMPARE(value(shortLimit), 45000000);
+            QCOMPARE(daemon.status().value("guard").toBool(), false);
+
+            // Normal (balanced): 92 °C is 12 over 80, so 3 W off per tick from
+            // the factory ceiling of 45 W.
+            profile = "balanced";
+            daemon.tick();
+            QCOMPARE(daemon.mode(), QString("normal"));
+            QCOMPARE(value(shortLimit), 42000000);   // 45 - 3; the long limit stays at its factory 35 W
+            for (int i = 0; i < 2; ++i) daemon.tick();
+            QCOMPARE(value(shortLimit), 36000000);
+            QCOMPARE(value(longLimit), 35000000);
             QVERIFY(daemon.status().value("holding").toBool());
+            QCOMPARE(daemon.status().value("tempLimit").toInt(), 80);
+            QCOMPARE(value(maxFreq), 4400000);       // speed is never capped with RAPL
 
-            // Settings survive a restart of the service.
-            QCOMPARE(JsonFile::read(options.stateDirectory + "/config.json").value("powerLimit").toDouble(), 20.0);
+            // Max (performance): a new mode starts the guard afresh at 45 W.
+            profile = "performance";
+            setTemperature(sys, 85);                 // under max's 90
+            daemon.tick();
+            QCOMPARE(daemon.mode(), QString("max"));
+            QCOMPARE(value(shortLimit), 45000000);
+            QVERIFY(!daemon.status().value("holding").toBool());
 
-            // Off: factory limits come back.
-            daemon.handle({{"cmd", "set"}, {"settings", QJsonObject{{"enabled", false}}}}, true);
+            // The guard's temperatures can be changed, and are saved.
+            QJsonObject reply = daemon.handle({{"cmd", "set"}, {"settings", QJsonObject{{"maxTemp", 82}}}}, false);
+            QVERIFY(!reply.value("ok").toBool());   // needs an administrator
+            reply = daemon.handle({{"cmd", "set"}, {"settings", QJsonObject{{"maxTemp", 82}}}}, true);
+            QVERIFY(reply.value("ok").toBool());
+            QCOMPARE(JsonFile::read(options.stateDirectory + "/config.json").value("maxTemp").toInt(), 82);
+            daemon.tick();
+            QCOMPARE(value(shortLimit), 42000000);   // 85 is over 82 now: 3 W off
+            QCOMPARE(daemon.handle({{"cmd", "preset"}, {"name", "full"}}, true).value("ok").toBool(), false);
+
+            // Back to quiet: factory limits come back.
+            profile = "power-saver";
+            daemon.tick();
             QCOMPARE(value(shortLimit), 45000000);
             QCOMPARE(value(longLimit), 35000000);
-            QCOMPARE(value(maxFreq), 4400000);
 
-            daemon.handle({{"cmd", "set"}, {"settings", QJsonObject{{"enabled", true}}}}, true);
-            QCOMPARE(value(shortLimit), 20000000);
+            // No answer from power-profiles-daemon: guard as normal.
+            profile.clear();
+            daemon.tick();
+            QVERIFY(daemon.guarding());
+            QCOMPARE(daemon.status().value("tempLimit").toInt(), 80);
+            QVERIFY(daemon.status().value("profile").isNull());
         }
         // Destroying the service (systemctl stop) restores the factory limits
         // and removes the status file the bar reads.
@@ -244,23 +254,17 @@ private slots:
         QCOMPARE(value(maxFreq), 4400000);
         QVERIFY(!QFile::exists(options.statusPath));
 
-        // Started again after a crash left a cap in place, it still knows the
-        // factory limits from its record, not from what it reads.
+        // Started again after a crash left a cap in place, in quiet it puts
+        // back the factory limits from its record, not what it reads.
         QFile f(shortLimit);
         QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Truncate));
         f.write("20000000");
         f.close();
+        profile = "power-saver";
         Daemon again(options);
         QString error;
         QVERIFY(again.start(&error));
-        QCOMPARE(again.settings().powerLimit, 20.0);
-        // It was on when it stopped, but every start (each boot) begins off,
-        // at factory limits, with the chosen limits kept for when it is switched on.
-        QVERIFY(!again.settings().enabled);
-        QCOMPARE(value(shortLimit), 45000000);
-        again.handle({{"cmd", "set"}, {"settings", QJsonObject{{"enabled", true}}}}, true);
-        QCOMPARE(value(shortLimit), 20000000);
-        again.handle({{"cmd", "set"}, {"settings", QJsonObject{{"enabled", false}}}}, true);
+        QCOMPARE(again.settings().maxTemp, 82);
         QCOMPARE(value(shortLimit), 45000000);
     }
 
@@ -275,15 +279,31 @@ private slots:
         options.statusPath = dir.path() + "/status.json";
         options.stateDirectory = dir.path() + "/state";
         options.requireWheel = false;
+        // A stand-in for `cpu-boss mode`, which would switch the real profile:
+        // it writes the profile the fake service reads.
+        const QString profileFile = dir.path() + "/profile";
+        write(profileFile, "power-saver");
+        options.readProfile = [profileFile] {
+            QFile file(profileFile);
+            return file.open(QIODevice::ReadOnly) ? QString::fromUtf8(file.readAll()).trimmed() : QString();
+        };
+        const QString program = dir.path() + "/cpu-boss";
+        write(program, "#!/bin/sh\ncase $2 in normal) p=balanced;; max) p=performance;; *) p=power-saver;; esac\n"
+                       "echo $p > '" + profileFile.toUtf8() + "'\n");
+        QVERIFY(QFile::setPermissions(program, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
         Daemon daemon(options);
         QString error;
         QVERIFY(daemon.start(&error));
 
         Backend backend(options.socketPath);
+        backend.setProgram(program);
         QTRY_VERIFY(backend.connected());
         QCOMPARE(backend.status().value("temperature").toDouble(), 62.0);
-        backend.applyPreset("balanced");
-        QTRY_COMPARE(backend.status().value("settings").toMap().value("powerLimit").toDouble(), 25.0);
+        QCOMPARE(backend.status().value("mode").toString(), QString("quiet"));
+        backend.setMode("normal");
+        // The service reads the profile on its own timer.
+        QTRY_COMPARE(backend.status().value("mode").toString(), QString("normal"));
+        QCOMPARE(backend.status().value("tempLimit").toInt(), 80);
 
         QString missing;
         QVERIFY(Client::request({{"cmd", "status"}}, &missing, dir.path() + "/nothing").isEmpty());

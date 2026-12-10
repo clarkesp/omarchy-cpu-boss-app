@@ -7,11 +7,13 @@ import qs.Ui
 import "Model.js" as Model
 
 // CPU Boss in the Omarchy bar: the package temperature beside a chip icon,
-// and a panel to switch the limits on and set them.
+// and a panel with three modes. Each mode is an Omarchy power profile; the
+// root service follows the profile and guards the temperature in Normal and
+// Max.
 //
 // The widget never touches the hardware. It reads the status file the root
-// service rewrites every second, and changes settings by running the
-// cpu-boss command, which asks the service over its socket.
+// service rewrites every second, and switches modes by running
+// `cpu-boss mode`, which changes the power profile.
 Panel {
   id: root
   moduleName: "cpu-boss.panel"
@@ -21,94 +23,69 @@ Panel {
 
   property var status: null
   property string lastError: ""
-  property var pendingCommand: null
+  property string pendingMode: ""
   property int rowIndex: 0
-  property int presetIndex: 1
+  property int modeIndex: 0
   property bool cursorActive: false
 
   readonly property bool running: status !== null
-  readonly property bool enabled: running && status.enabled === true
+  readonly property string mode: running ? String(status.mode || "") : ""
+  readonly property bool guard: running && status.guard === true
   readonly property var limits: running && status.settings ? status.settings : ({})
-  readonly property var hardware: running && status.hardware ? status.hardware : ({})
   readonly property real temperature: running ? Model.number(status.temperature, -1) : -1
-  readonly property int tempLimit: Model.number(limits.tempLimit, 85)
+  readonly property int tempLimit: running ? Model.number(status.tempLimit, 0) : 0
   readonly property string heat: Model.heat(status)
   readonly property bool showTemperature: setting("showTemperature", true) !== false
 
-  readonly property real powerMin: Model.number(hardware.powerMinimum, 5)
-  readonly property real powerMax: Model.number(hardware.powerMaximum, 45)
-  readonly property real speedMin: Math.max(800, Model.number(hardware.speedMinimum, 800))
-  readonly property real speedMax: Model.number(hardware.speedMaximum, 4000)
-
-  readonly property var presets: ["quiet", "balanced", "full"]
-  readonly property var rows: {
-    if (!running) return ["open"]
-    var list = ["switch", "temp"]
-    if (hardware.powerControl === true) list.push("power")
-    if (hardware.speedControl === true) list.push("speed")
-    return list.concat(["presets", "open"])
-  }
+  readonly property var modes: ["quiet", "normal", "max"]
+  readonly property var rows: running ? ["modes", "open"] : ["open"]
   readonly property string currentRow: cursorActive ? rows[Math.min(rowIndex, rows.length - 1)] : ""
 
   readonly property string heroMeta: {
     if (!running) return strings.t("notRunning")
-    if (!enabled) return strings.t("off")
+    if (!guard) return strings.t("guardOff")
     return (status.holding ? strings.t("cooling") : strings.t("keeping")).arg(Commons.I18n.formatNumber(tempLimit, 0))
+  }
+
+  function modeDetail(name) {
+    if (name === "quiet") return strings.t("quietDetail")
+    var limit = name === "max" ? Model.number(limits.maxTemp, 90) : Model.number(limits.normalTemp, 80)
+    return strings.t("under").arg(Commons.I18n.formatNumber(limit, 0))
   }
 
   function readStatus(raw) {
     root.status = Model.parseStatus(raw, Date.now())
   }
 
-  // One cpu-boss command at a time; while one runs, only the newest waiting
-  // change is kept, so dragging a slider does not queue a dozen writes.
-  function run(args) {
+  // One cpu-boss command at a time; a click while one runs is kept and sent
+  // after it, so the last mode clicked is the one that sticks.
+  function setMode(name) {
     if (actionProc.running) {
-      pendingCommand = args
+      pendingMode = name
       return
     }
     lastError = ""
-    actionProc.command = ["cpu-boss"].concat(args).concat(["--json"])
+    actionProc.command = ["cpu-boss", "mode", name, "--json"]
     actionProc.running = true
   }
 
-  function setEnabled(on) { run([on ? "on" : "off"]) }
-  function setTemp(value) { run(["set", "temp-limit=" + Math.round(value)]) }
-  function setPower(value) { run(["set", "power-limit=" + (value >= powerMax ? "off" : Math.round(value))]) }
-  function setSpeed(value) { run(["set", "max-speed=" + (value >= speedMax ? "off" : Math.round(value))]) }
-  function applyPreset(name) { run(["preset", name]) }
   function openApp() {
     Quickshell.execDetached(["cpu-boss", "popup"])
     root.close()
   }
 
-  function powerLabel(value) {
-    return value >= powerMax ? strings.t("noCap") : Commons.I18n.formatNumber(Math.round(value), 0) + " W"
-  }
-  function speedLabel(value) {
-    return value >= speedMax ? strings.t("noCap") : Commons.I18n.formatNumber(value / 1000, 1) + " GHz"
-  }
-
-  function adjust(row, direction) {
-    if (row === "temp") setTemp(Model.clamp(tempLimit + direction, Model.number(hardware.tempMinimum, 60), Model.number(hardware.tempMaximum, 95)))
-    else if (row === "power") {
-      var watts = limits.powerLimit > 0 ? limits.powerLimit : powerMax
-      setPower(Model.clamp(watts + direction, powerMin, powerMax))
-    } else if (row === "speed") {
-      var mhz = limits.maxSpeed > 0 ? limits.maxSpeed : speedMax
-      setSpeed(Model.clamp(mhz + direction * 100, speedMin, speedMax))
-    } else if (row === "presets") presetIndex = Model.clamp(presetIndex + direction, 0, presets.length - 1)
-  }
-
   function moveCursor(dx, dy) {
-    if (!cursorActive) { cursorActive = true; return }
+    if (!cursorActive) {
+      cursorActive = true
+      modeIndex = Math.max(0, modes.indexOf(mode))
+      return
+    }
     if (dy !== 0) rowIndex = Model.clamp(rowIndex + dy, 0, rows.length - 1)
-    else if (dx !== 0) adjust(currentRow, dx)
+    else if (dx !== 0 && currentRow === "modes") modeIndex = Model.clamp(modeIndex + dx, 0, modes.length - 1)
   }
 
   function activateCursor() {
-    if (currentRow === "switch") setEnabled(!enabled)
-    else if (currentRow === "presets") applyPreset(presets[presetIndex])
+    if (currentRow === "modes") setMode(modes[modeIndex])
     else if (currentRow === "open") openApp()
   }
 
@@ -150,10 +127,10 @@ Panel {
     }
     onExited: {
       statusFile.reload()
-      if (root.pendingCommand) {
-        var next = root.pendingCommand
-        root.pendingCommand = null
-        root.run(next)
+      if (root.pendingMode !== "") {
+        var next = root.pendingMode
+        root.pendingMode = ""
+        root.setMode(next)
       }
     }
   }
@@ -175,10 +152,7 @@ Panel {
     active: root.heat === "hot" || root.heat === "critical"
     dimmed: !root.running
     tooltipText: ""
-    onPressed: function(b) {
-      if (b === Qt.RightButton && root.running) root.setEnabled(!root.enabled)
-      else root.toggle()
-    }
+    onPressed: function(b) { root.toggle() }
   }
 
   KeyboardPanel {
@@ -218,16 +192,6 @@ Panel {
               color: root.bar.foreground
               font.family: root.bar.fontFamily
               font.pixelSize: Style.font.display
-            }
-          }
-          trailingControl: Component {
-            ToggleSwitch {
-              visible: root.running
-              checked: root.enabled
-              hasCursor: root.currentRow === "switch"
-              foreground: root.bar.foreground
-              onToggled: root.setEnabled(!root.enabled)
-              onHovered: function(h) { if (h) root.hoverRow("switch") }
             }
           }
         }
@@ -281,7 +245,7 @@ Panel {
               value: root.running && typeof root.status.power === "number" ? Commons.I18n.formatNumber(root.status.power, 1) + " W" : "—"
             }
             InfoPair {
-              visible: root.enabled && root.status.holding === true && root.hardware.powerControl === true
+              visible: root.guard && root.status.holding === true && root.status.hardware && root.status.hardware.powerControl === true
               label: strings.t("powerNow")
               value: root.running ? Commons.I18n.formatNumber(Model.number(root.status.appliedPowerLimit, 0), 1) + " W" : ""
             }
@@ -310,67 +274,7 @@ Panel {
           font.pixelSize: Style.font.bodySmall
         }
 
-        // ---------- Limits ----------
-        PanelSeparator { visible: root.running; foreground: root.bar.foreground }
-
-        Column {
-          visible: root.running
-          width: parent.width
-          spacing: Style.space(6)
-
-          PanelSectionHeader {
-            text: strings.t("limits")
-            foreground: root.bar.foreground
-            fontFamily: root.bar.fontFamily
-          }
-
-          LimitRow {
-            rowId: "temp"
-            label: strings.t("maxTemperature")
-            minimum: Model.number(root.hardware.tempMinimum, 60)
-            maximum: Model.number(root.hardware.tempMaximum, 95)
-            current: root.tempLimit
-            format: function(v) { return Commons.I18n.formatNumber(Math.round(v), 0) + " °C" }
-            onCommitted: function(v) { root.setTemp(v) }
-          }
-
-          LimitRow {
-            visible: root.hardware.powerControl === true
-            rowId: "power"
-            label: strings.t("powerLimit")
-            minimum: root.powerMin
-            maximum: root.powerMax
-            current: root.limits.powerLimit > 0 ? root.limits.powerLimit : root.powerMax
-            format: function(v) { return root.powerLabel(v) }
-            onCommitted: function(v) { root.setPower(v) }
-          }
-
-          LimitRow {
-            visible: root.hardware.speedControl === true
-            rowId: "speed"
-            label: strings.t("maxSpeed")
-            minimum: root.speedMin
-            maximum: root.speedMax
-            step: 100
-            current: root.limits.maxSpeed > 0 ? root.limits.maxSpeed : root.speedMax
-            format: function(v) { return root.speedLabel(v) }
-            onCommitted: function(v) { root.setSpeed(v) }
-          }
-
-          Text {
-            visible: !root.enabled
-            width: parent.width
-            wrapMode: Text.WordWrap
-            textFormat: Text.PlainText
-            text: strings.t("savedWhileOff")
-            color: root.bar.foreground
-            opacity: 0.55
-            font.family: root.bar.fontFamily
-            font.pixelSize: Style.font.caption
-          }
-        }
-
-        // ---------- Presets ----------
+        // ---------- Modes ----------
         PanelSeparator { visible: root.running; foreground: root.bar.foreground }
 
         Column {
@@ -379,38 +283,51 @@ Panel {
           spacing: Style.space(10)
 
           PanelSectionHeader {
-            text: strings.t("presets")
+            text: strings.t("mode")
             foreground: root.bar.foreground
             fontFamily: root.bar.fontFamily
           }
 
           Row {
-            id: presetRow
+            id: modeRow
             width: parent.width
             spacing: Style.space(6)
-            readonly property real cellWidth: (width - spacing * (root.presets.length - 1)) / root.presets.length
+            readonly property real cellWidth: (width - spacing * (root.modes.length - 1)) / root.modes.length
 
             Repeater {
-              model: root.presets
+              model: root.modes
               Button {
                 required property string modelData
                 required property int index
-                width: presetRow.cellWidth
+                width: modeRow.cellWidth
                 text: strings.t(modelData)
+                tooltipText: root.modeDetail(modelData)
                 fontSize: Style.font.bodySmall
                 foreground: root.bar.foreground
                 fontFamily: root.bar.fontFamily
                 bordered: true
-                hasCursor: root.currentRow === "presets" && root.presetIndex === index
-                onClicked: root.applyPreset(modelData)
+                selected: root.mode === modelData
+                hasCursor: root.currentRow === "modes" && root.modeIndex === index
+                onClicked: root.setMode(modelData)
                 onHovered: function(h) {
                   if (h) {
-                    root.hoverRow("presets")
-                    root.presetIndex = index
+                    root.hoverRow("modes")
+                    root.modeIndex = index
                   }
                 }
               }
             }
+          }
+
+          Text {
+            width: parent.width
+            wrapMode: Text.WordWrap
+            textFormat: Text.PlainText
+            text: root.modeDetail(root.mode !== "" ? root.mode : "quiet") + " · " + strings.t("bootsQuiet")
+            color: root.bar.foreground
+            opacity: 0.55
+            font.family: root.bar.fontFamily
+            font.pixelSize: Style.font.caption
           }
         }
 
@@ -425,87 +342,6 @@ Panel {
           hasCursor: root.currentRow === "open"
           onClicked: root.openApp()
           onHovered: function(h) { if (h) root.hoverRow("open") }
-        }
-      }
-    }
-  }
-
-  // A labelled slider that follows the service and sends its value when the
-  // knob is let go (or nudged from the keyboard).
-  component LimitRow: Item {
-    id: limitRow
-    property string rowId: ""
-    property string label: ""
-    property real minimum: 0
-    property real maximum: 1
-    property real step: 1
-    property real current: 0
-    property var format: function(v) { return String(v) }
-    signal committed(real value)
-
-    width: parent ? parent.width : 0
-    implicitHeight: limitColumn.implicitHeight + Style.space(8)
-
-    Rectangle {
-      anchors.fill: parent
-      radius: Style.cornerRadius
-      color: Qt.rgba(root.bar.foreground.r, root.bar.foreground.g, root.bar.foreground.b, 0.06)
-      visible: root.currentRow === limitRow.rowId
-    }
-
-    HoverHandler {
-      onHoveredChanged: if (hovered) root.hoverRow(limitRow.rowId)
-    }
-
-    Column {
-      id: limitColumn
-      anchors.left: parent.left
-      anchors.right: parent.right
-      anchors.verticalCenter: parent.verticalCenter
-      anchors.leftMargin: Style.space(4)
-      anchors.rightMargin: Style.space(4)
-
-      Item {
-        width: parent.width
-        implicitHeight: limitLabel.implicitHeight
-
-        Text {
-          id: limitLabel
-          textFormat: Text.PlainText
-          anchors.left: parent.left
-          anchors.right: limitValue.left
-          anchors.rightMargin: Style.space(8)
-          text: limitRow.label
-          elide: Text.ElideRight
-          color: root.bar.foreground
-          opacity: 0.75
-          font.family: root.bar.fontFamily
-          font.pixelSize: Style.font.bodySmall
-        }
-
-        Text {
-          id: limitValue
-          textFormat: Text.PlainText
-          anchors.right: parent.right
-          text: limitRow.format(slider.liveValue)
-          color: root.bar.foreground
-          font.family: root.bar.fontFamily
-          font.pixelSize: Style.font.bodySmall
-          font.bold: true
-        }
-      }
-
-      PanelSlider {
-        id: slider
-        width: parent.width
-        bar: root.bar
-        minimum: limitRow.minimum
-        maximum: limitRow.maximum
-        step: limitRow.step
-        value: limitRow.current
-        onReleased: function(v) {
-          var snapped = Math.round(v / limitRow.step) * limitRow.step
-          if (snapped !== limitRow.current) limitRow.committed(snapped)
         }
       }
     }

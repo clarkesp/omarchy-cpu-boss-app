@@ -94,30 +94,17 @@ void Backend::addToBar()
         checkBar();
         process->deleteLater();
     });
-    process->start(QCoreApplication::applicationFilePath(), {"bar", "install"});
+    process->start(m_program.isEmpty() ? QCoreApplication::applicationFilePath() : m_program, {"bar", "install"});
 }
 
-void Backend::setEnabled(bool enabled)
+void Backend::setMode(const QString &mode)
 {
-    send({{"cmd", "set"}, {"settings", QJsonObject{{"enabled", enabled}}}});
-}
-
-void Backend::setTempLimit(int celsius)
-{
-    send({{"cmd", "set"}, {"settings", QJsonObject{{"tempLimit", celsius}}}});
-}
-
-void Backend::setPowerLimit(double watts)
-{
-    send({{"cmd", "set"}, {"settings", QJsonObject{{"powerLimit", watts}}}});
-}
-
-void Backend::setMaxSpeed(int mhz)
-{
-    send({{"cmd", "set"}, {"settings", QJsonObject{{"maxSpeed", mhz}}}});
-}
-
-void Backend::applyPreset(const QString &name)
-{
-    send({{"cmd", "preset"}, {"name", name}});
+    auto *process = new QProcess(this);
+    process->setProcessChannelMode(QProcess::SeparateChannels);
+    connect(process, &QProcess::finished, this, [this, process](int code) {
+        setError(code == 0 ? QString() : QString::fromUtf8(process->readAllStandardError()).remove("cpu-boss: ").trimmed());
+        refresh();
+        process->deleteLater();
+    });
+    process->start(m_program.isEmpty() ? QCoreApplication::applicationFilePath() : m_program, {"mode", mode});
 }

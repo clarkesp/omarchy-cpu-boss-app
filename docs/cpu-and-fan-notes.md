@@ -106,3 +106,14 @@ log lines. The system journal had the reason:
 CPU Boss was `WantedBy=multi-user.target` and `After=power-profiles-daemon`.
 Fix: drop the `After=power-profiles-daemon.service` line from the unit.
 Check after any unit change: `journalctl -b | grep -i "ordering cycle"`.
+
+## 2026-12-10: why 1.1 switched to modes
+
+Load test on 1.0 (8 threads, 60 s, CPU Boss on at 70 °C / 25 W / 2.8 GHz):
+the package only reached 54 °C at ~11 W and ~1.2 GHz, and the guard never
+acted. The power-saver profile (set on 2026-11-30) was doing all the limiting,
+so CPU Boss looked broken while working. Its "Balanced" preset was also
+confused with Omarchy's balanced profile. 1.1 makes each mode a profile
+(quiet = power-saver, normal = balanced, max = performance) with the guard
+following the profile, so the speed comes from the profile and the guard
+only steps in when that speed makes it hot.

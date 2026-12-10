@@ -1,5 +1,5 @@
 post_install() {
-  echo ":: CPU Boss is installed but off, so nothing about the CPU has changed yet."
+  echo ":: CPU Boss is installed. It follows the power profile: power-saver is Quiet (guard off)."
   echo ":: Start the service:      sudo systemctl enable --now cpu-boss"
   echo ":: Put it on the bar:      cpu-boss bar install   (as your user, not root)"
 }

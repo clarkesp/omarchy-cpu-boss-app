@@ -9,38 +9,46 @@
 #include <algorithm>
 #include <cmath>
 
-Settings Settings::clamped(const Range &range) const
+QString Mode::fromProfile(const QString &profile)
+{
+    if (profile == "power-saver") return Quiet;
+    if (profile == "balanced") return Normal;
+    if (profile == "performance") return Max;
+    return QStringLiteral("unknown");
+}
+
+QString Mode::profileFor(const QString &mode)
+{
+    if (mode == Quiet) return QStringLiteral("power-saver");
+    if (mode == Normal) return QStringLiteral("balanced");
+    if (mode == Max) return QStringLiteral("performance");
+    return {};
+}
+
+Settings Settings::clamped() const
 {
     Settings out = *this;
-    out.tempLimit = std::clamp(tempLimit, TempMinimum, TempMaximum);
-
-    if (range.powerMaximum <= 0 || powerLimit <= 0 || powerLimit >= range.powerMaximum)
-        out.powerLimit = 0;
-    else
-        out.powerLimit = std::round(std::clamp(powerLimit, PowerMinimum, range.powerMaximum) * 2) / 2;
-
-    if (range.speedMaximum <= 0 || maxSpeed <= 0 || maxSpeed >= range.speedMaximum)
-        out.maxSpeed = 0;
-    else
-        out.maxSpeed = std::clamp(maxSpeed, range.speedMinimum, range.speedMaximum);
+    out.normalTemp = std::clamp(normalTemp, TempMinimum, TempMaximum);
+    out.maxTemp = std::clamp(maxTemp, TempMinimum, TempMaximum);
     return out;
 }
 
 QJsonObject Settings::toJson() const
 {
     return {
-        {"enabled", enabled},
-        {"tempLimit", tempLimit},
-        {"powerLimit", powerLimit},
-        {"maxSpeed", maxSpeed},
+        {"normalTemp", normalTemp},
+        {"maxTemp", maxTemp},
     };
 }
 
 Settings Settings::fromJson(const QJsonObject &object)
 {
     Settings settings;
-    settings.merge(object, nullptr);
-    return settings;
+    for (const char *key : {"normalTemp", "maxTemp"}) {
+        if (object.contains(key))
+            settings.merge(QJsonObject{{key, object.value(key)}}, nullptr);
+    }
+    return settings.clamped();
 }
 
 namespace {
@@ -52,32 +60,9 @@ bool number(const QJsonValue &value, double *out)
         return std::isfinite(*out);
     }
     if (value.isString()) {
-        const QString text = value.toString().trimmed().toLower();
-        if (text == "off" || text == "none" || text == "max") {
-            *out = 0;
-            return true;
-        }
         bool ok = false;
-        *out = text.toDouble(&ok);
+        *out = value.toString().trimmed().toDouble(&ok);
         return ok && std::isfinite(*out);
-    }
-    return false;
-}
-
-bool boolean(const QJsonValue &value, bool *out)
-{
-    if (value.isBool()) {
-        *out = value.toBool();
-        return true;
-    }
-    const QString text = value.toString().trimmed().toLower();
-    if (text == "on" || text == "true" || text == "1" || text == "yes") {
-        *out = true;
-        return true;
-    }
-    if (text == "off" || text == "false" || text == "0" || text == "no") {
-        *out = false;
-        return true;
     }
     return false;
 }
@@ -89,15 +74,10 @@ bool Settings::merge(const QJsonObject &changes, QString *error)
     for (auto it = changes.begin(); it != changes.end(); ++it) {
         const QString key = it.key();
         double value = 0;
-        bool flag = false;
-        if (key == "enabled" && boolean(it.value(), &flag)) {
-            enabled = flag;
-        } else if (key == "tempLimit" && number(it.value(), &value)) {
-            tempLimit = int(std::lround(value));
-        } else if (key == "powerLimit" && number(it.value(), &value)) {
-            powerLimit = std::max(0.0, value);
-        } else if (key == "maxSpeed" && number(it.value(), &value)) {
-            maxSpeed = std::max(0, int(std::lround(value)));
+        if (key == "normalTemp" && number(it.value(), &value)) {
+            normalTemp = int(std::lround(value));
+        } else if (key == "maxTemp" && number(it.value(), &value)) {
+            maxTemp = int(std::lround(value));
         } else {
             if (error)
                 *error = QStringLiteral("Unknown setting or bad value: %1").arg(key);
@@ -107,26 +87,11 @@ bool Settings::merge(const QJsonObject &changes, QString *error)
     return true;
 }
 
-bool Settings::preset(const QString &name, Settings *settings)
+int Settings::limitFor(const QString &mode) const
 {
-    // Presets keep the on/off state as it is; picking one is not a reason
-    // to switch the service on.
-    if (name == "quiet") {
-        settings->tempLimit = 75;
-        settings->powerLimit = 15;
-        settings->maxSpeed = 0;
-    } else if (name == "balanced") {
-        settings->tempLimit = 85;
-        settings->powerLimit = 25;
-        settings->maxSpeed = 0;
-    } else if (name == "full") {
-        settings->tempLimit = 95;
-        settings->powerLimit = 0;
-        settings->maxSpeed = 0;
-    } else {
-        return false;
-    }
-    return true;
+    if (mode == Mode::Quiet) return 0;
+    if (mode == Mode::Max) return maxTemp;
+    return normalTemp;   // normal, and unknown
 }
 
 QJsonObject JsonFile::read(const QString &path, bool *exists)

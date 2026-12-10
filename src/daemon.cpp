@@ -1,6 +1,9 @@
 #include "daemon.h"
 
 #include <QCoreApplication>
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDBusVariant>
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
@@ -49,15 +52,6 @@ Daemon::~Daemon()
     stop();
 }
 
-Settings::Range Daemon::range() const
-{
-    Settings::Range range;
-    range.powerMaximum = m_hardware.hasPowerControl() ? std::max(m_factoryLong, m_factoryShort) : 0;
-    range.speedMinimum = m_hardware.speedMinimum();
-    range.speedMaximum = m_hardware.hasSpeedControl() ? m_factorySpeed : 0;
-    return range;
-}
-
 bool Daemon::start(QString *error)
 {
     m_hardware.probe();
@@ -68,11 +62,7 @@ bool Daemon::start(QString *error)
     }
     loadFactoryLimits();
 
-    m_settings = Settings::fromJson(JsonFile::read(m_options.stateDirectory + "/config.json")).clamped(range());
-    // Every start (each boot, or a restart after a crash) begins off, at the
-    // factory limits. The user switches it on when they want it that day; the
-    // temperature, power and speed limits they last chose are kept ready.
-    m_settings.enabled = false;
+    m_settings = Settings::fromJson(JsonFile::read(m_options.stateDirectory + "/config.json"));
     configureController();
 
     QDir().mkpath(QFileInfo(m_options.socketPath).absolutePath());
@@ -122,13 +112,38 @@ void Daemon::loadFactoryLimits()
 
 void Daemon::configureController()
 {
-    if (m_hardware.hasPowerControl()) {
-        const double ceiling = m_settings.powerLimit > 0 ? m_settings.powerLimit : std::max(m_factoryLong, m_factoryShort);
-        m_controller.configure(Settings::PowerMinimum, ceiling, {1, 3, 0.5});
-    } else {
-        const int ceiling = m_settings.maxSpeed > 0 ? m_settings.maxSpeed : m_factorySpeed;
-        m_controller.configure(m_hardware.speedMinimum(), ceiling, {100, 300, 50});
-    }
+    // The guard only ever lowers the firmware's limits, so its ceiling is
+    // the factory value and it starts there.
+    if (m_hardware.hasPowerControl())
+        m_controller.configure(Settings::PowerMinimum, std::max(m_factoryLong, m_factoryShort), {1, 3, 0.5});
+    else
+        m_controller.configure(m_hardware.speedMinimum(), m_factorySpeed, {100, 300, 50});
+}
+
+QString Daemon::profileFromBus()
+{
+    QDBusMessage call = QDBusMessage::createMethodCall(
+        "org.freedesktop.UPower.PowerProfiles", "/org/freedesktop/UPower/PowerProfiles",
+        "org.freedesktop.DBus.Properties", "Get");
+    call << QStringLiteral("org.freedesktop.UPower.PowerProfiles") << QStringLiteral("ActiveProfile");
+    // Short, because it runs on every tick; a slow answer counts as none.
+    const QDBusMessage reply = QDBusConnection::systemBus().call(call, QDBus::Block, 200);
+    if (reply.type() != QDBusMessage::ReplyMessage || reply.arguments().isEmpty())
+        return {};
+    return reply.arguments().first().value<QDBusVariant>().variant().toString();
+}
+
+// Reads the profile and, when the mode changes, starts the guard afresh from
+// the factory ceiling, so a new mode never inherits the last one's cap.
+void Daemon::followProfile()
+{
+    m_profile = m_options.readProfile ? m_options.readProfile() : profileFromBus();
+    const QString mode = Mode::fromProfile(m_profile);
+    if (mode == m_mode)
+        return;
+    m_mode = mode;
+    configureController();
+    m_controller.reset();
 }
 
 void Daemon::tick()
@@ -149,8 +164,9 @@ void Daemon::tick()
     }
     m_lastEnergy = energy;
 
-    if (m_settings.enabled)
-        m_controller.update(m_temperature, m_settings.tempLimit);
+    followProfile();
+    if (guarding())
+        m_controller.update(m_temperature, m_settings.limitFor(m_mode));
     apply();
 
     // The bar reads the status file; once a second is plenty for it.
@@ -160,14 +176,14 @@ void Daemon::tick()
 
 void Daemon::apply()
 {
-    if (!m_settings.enabled) {
+    if (!guarding()) {
         restoreFactory();
         return;
     }
 
     double longWatts = m_factoryLong;
     double shortWatts = m_factoryShort;
-    int speed = m_settings.maxSpeed > 0 ? m_settings.maxSpeed : m_factorySpeed;
+    int speed = m_factorySpeed;
     if (m_hardware.hasPowerControl()) {
         // One cap for both limits, so there are no bursts above it either:
         // the bursts are what drive a weak cooler to 100 °C in seconds.
@@ -217,29 +233,30 @@ void Daemon::restoreFactory()
 
 QJsonObject Daemon::status() const
 {
-    const auto r = range();
     QJsonObject hardware{
         {"powerControl", m_hardware.hasPowerControl()},
         {"speedControl", m_hardware.hasSpeedControl()},
-        {"powerMinimum", Settings::PowerMinimum},
-        {"powerMaximum", r.powerMaximum},
-        {"speedMinimum", r.speedMinimum},
-        {"speedMaximum", r.speedMaximum},
+        {"powerMaximum", m_hardware.hasPowerControl() ? std::max(m_factoryLong, m_factoryShort) : 0},
+        {"speedMaximum", m_hardware.hasSpeedControl() ? m_factorySpeed : 0},
         {"temperatureSource", m_hardware.temperatureSource()},
         {"fanSpeed", m_hardware.hasFanSpeed()},
         {"tempMinimum", Settings::TempMinimum},
         {"tempMaximum", Settings::TempMaximum},
     };
+    const int limit = m_settings.limitFor(m_mode);
     QJsonObject status{
         {"version", QStringLiteral(CPU_BOSS_VERSION)},
-        {"enabled", m_settings.enabled},
+        {"mode", m_mode},
+        {"profile", m_profile.isEmpty() ? QJsonValue() : QJsonValue(m_profile)},
+        {"guard", limit > 0},
+        {"tempLimit", limit > 0 ? QJsonValue(limit) : QJsonValue()},
         {"settings", m_settings.toJson()},
         {"temperature", m_temperature >= 0 ? QJsonValue(rounded(m_temperature, 0.1)) : QJsonValue()},
         {"power", m_power >= 0 ? QJsonValue(rounded(m_power, 0.1)) : QJsonValue()},
         {"speed", m_hardware.averageSpeed()},
         {"throttles", m_hardware.throttleCount()},
         {"fanSpeed", m_hardware.hasFanSpeed() ? QJsonValue(m_hardware.fanSpeed()) : QJsonValue()},
-        {"holding", m_settings.enabled && m_controller.holding()},
+        {"holding", limit > 0 && m_controller.holding()},
         {"appliedPowerLimit", m_appliedShort},
         {"appliedMaxSpeed", m_appliedSpeed},
         {"hardware", hardware},
@@ -262,28 +279,22 @@ QJsonObject Daemon::handle(const QJsonObject &request, bool authorized)
     if (command == "status")
         return {{"ok", true}, {"status", status()}};
 
-    if (command != "set" && command != "preset")
+    // The mode is not set here: it is the power profile, which the user
+    // changes through power-profiles-daemon. Only the two temperatures are.
+    if (command != "set")
         return {{"ok", false}, {"error", QStringLiteral("Unknown command: %1").arg(command)}};
     if (!authorized)
         return {{"ok", false}, {"error", "Only an administrator (the wheel group) can change CPU Boss settings."}};
 
     Settings next = m_settings;
     QString error;
-    if (command == "preset") {
-        if (!Settings::preset(request.value("name").toString(), &next))
-            return {{"ok", false}, {"error", "Unknown preset. Use quiet, balanced, or full."}};
-    } else if (!next.merge(request.value("settings").toObject(), &error)) {
+    if (!next.merge(request.value("settings").toObject(), &error))
         return {{"ok", false}, {"error", error}};
-    }
-    next = next.clamped(range());
+    next = next.clamped();
 
-    const bool switchedOn = next.enabled && !m_settings.enabled;
     if (!JsonFile::write(m_options.stateDirectory + "/config.json", next.toJson(), &error, 0644))
         return {{"ok", false}, {"error", QStringLiteral("Could not save settings: %1").arg(error)}};
     m_settings = next;
-    configureController();
-    if (switchedOn)
-        m_controller.reset();
     apply();
     writeStatus();
     return {{"ok", true}, {"status", status()}};

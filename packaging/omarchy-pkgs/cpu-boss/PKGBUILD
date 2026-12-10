@@ -1,7 +1,7 @@
 # Maintainer: clarkesp <https://github.com/clarkesp>
 
 pkgname=cpu-boss
-pkgver=1.0.0
+pkgver=1.1.0
 pkgrel=1
 pkgdesc='Keep the CPU under a temperature you choose, from the Omarchy bar'
 arch=('x86_64' 'aarch64')
@@ -9,7 +9,7 @@ url='https://github.com/clarkesp/omarchy-cpu-boss-app'
 license=('MIT')
 install='cpu-boss.install'
 options=('!debug')
-depends=('hicolor-icon-theme' 'qt6-base' 'qt6-declarative' 'qt6-wayland' 'systemd')
+depends=('hicolor-icon-theme' 'power-profiles-daemon' 'qt6-base' 'qt6-declarative' 'qt6-wayland' 'systemd')
 makedepends=('gcc' 'make' 'qt6-base' 'qt6-declarative')
 source=("$pkgname-$pkgver.tar.gz::https://github.com/clarkesp/omarchy-cpu-boss-app/archive/refs/tags/v$pkgver.tar.gz")
 sha256sums=('SKIP')

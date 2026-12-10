@@ -29,13 +29,13 @@ public:
     bool onBar() const { return m_onBar; }
 
     Q_INVOKABLE void refresh();
-    Q_INVOKABLE void setEnabled(bool enabled);
-    Q_INVOKABLE void setTempLimit(int celsius);
-    Q_INVOKABLE void setPowerLimit(double watts);   // 0 = no cap
-    Q_INVOKABLE void setMaxSpeed(int mhz);          // 0 = no cap
-    Q_INVOKABLE void applyPreset(const QString &name);
+    // quiet, normal, or max. Runs `cpu-boss mode`, which switches the power
+    // profile; the service follows it and the next status shows the change.
+    Q_INVOKABLE void setMode(const QString &mode);
     // Runs `cpu-boss bar install`, which links and places the bar widget.
     Q_INVOKABLE void addToBar();
+    // The program run for setMode and addToBar; tests point it elsewhere.
+    void setProgram(const QString &program) { m_program = program; }
 
 signals:
     void statusChanged();
@@ -48,6 +48,7 @@ private:
     void setError(const QString &error);
 
     QString m_socket;
+    QString m_program;
     QVariantMap m_status;
     QString m_error;
     bool m_busy = false;

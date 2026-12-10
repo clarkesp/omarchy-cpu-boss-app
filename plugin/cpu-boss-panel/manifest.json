@@ -2,10 +2,10 @@
   "schemaVersion": 1,
   "id": "cpu-boss.panel",
   "name": "CPU Boss",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "clarkesp",
   "license": "MIT",
-  "description": "CPU temperature in the bar, with a panel to cap temperature, power, and speed.",
+  "description": "CPU temperature in the bar, with three modes (Quiet, Normal, Max) that each guard the temperature.",
   "kinds": [
     "bar-widget"
   ],
@@ -14,7 +14,7 @@
   },
   "barWidget": {
     "displayName": "CPU Boss",
-    "description": "Live CPU temperature, and limits for temperature, power, and speed.",
+    "description": "Live CPU temperature, and three power modes with a temperature guard.",
     "category": "System",
     "allowMultiple": false,
     "defaultSection": "right",

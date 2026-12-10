@@ -5,6 +5,14 @@ ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 mkdir -p "$ROOT/build"
 cd "$ROOT/build"
 
+# The version is a compiler define, which make does not track: when it
+# changes, rebuild everything so the binary never reports an old version.
+VERSION="$(sed -n 's/^VERSION = //p' "$ROOT/cpu-boss.pro")"
+if [ "$(cat .version 2>/dev/null)" != "$VERSION" ]; then
+  rm -f ./*.o
+  echo "$VERSION" > .version
+fi
+
 qmake6 "$ROOT/cpu-boss.pro"
 make -j"$(nproc)"
 
