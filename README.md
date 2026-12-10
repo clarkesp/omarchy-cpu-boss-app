@@ -49,8 +49,9 @@ That builds and installs the `cpu-boss` package (and runs the tests while it
 builds), starts the service, and puts the icon on the bar to the left of the
 power icon. It asks for your password for `pacman` and `systemctl`.
 
-CPU Boss starts **off**, so installing it changes nothing about the CPU until
-you switch it on.
+CPU Boss starts with the computer, and always starts **off**: installing it,
+or booting, changes nothing about the CPU until you switch it on. The limits
+you last chose are kept, ready for when you do.
 
 If you install the package some other way (`pacman -U`, or from Omarchy's
 package repository), finish with:

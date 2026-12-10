@@ -1,7 +1,11 @@
 [Unit]
 Description=CPU Boss: keep the CPU under a temperature you choose
 Documentation=https://github.com/clarkesp/omarchy-cpu-boss-app
-After=power-profiles-daemon.service
+# No After=power-profiles-daemon.service: that unit orders itself after
+# multi-user.target, so with WantedBy=multi-user.target below it made a cycle
+# and systemd dropped CPU Boss from every boot. power-profiles-daemon never
+# writes RAPL or scaling_max_freq, and the daemon rewrites its limits every
+# tick anyway, so no ordering is needed.
 
 [Service]
 Type=simple

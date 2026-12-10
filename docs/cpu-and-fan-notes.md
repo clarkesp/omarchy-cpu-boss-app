@@ -91,3 +91,18 @@ for c in 0 1 2 3 4; do cat /sys/class/thermal/cooling_device$c/cur_state; done  
 powerprofilesctl get                                # current power profile
 top -o %CPU                                         # look for a stray turbo daemon first
 ```
+
+## 2026-12-10: service never started at boot
+
+Symptom: after a reboot the bar chip showed no data and `/run/cpu-boss` did not
+exist; `systemctl status cpu-boss` said enabled but `inactive (dead)` with no
+log lines. The system journal had the reason:
+
+    multi-user.target: Found ordering cycle: cpu-boss.service/start after
+    power-profiles-daemon.service/start after multi-user.target/start
+    Job cpu-boss.service/start deleted to break ordering cycle
+
+`power-profiles-daemon.service` declares `After=multi-user.target`, while
+CPU Boss was `WantedBy=multi-user.target` and `After=power-profiles-daemon`.
+Fix: drop the `After=power-profiles-daemon.service` line from the unit.
+Check after any unit change: `journalctl -b | grep -i "ordering cycle"`.

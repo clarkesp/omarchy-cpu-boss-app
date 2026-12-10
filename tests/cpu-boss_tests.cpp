@@ -254,6 +254,12 @@ private slots:
         QString error;
         QVERIFY(again.start(&error));
         QCOMPARE(again.settings().powerLimit, 20.0);
+        // It was on when it stopped, but every start (each boot) begins off,
+        // at factory limits, with the chosen limits kept for when it is switched on.
+        QVERIFY(!again.settings().enabled);
+        QCOMPARE(value(shortLimit), 45000000);
+        again.handle({{"cmd", "set"}, {"settings", QJsonObject{{"enabled", true}}}}, true);
+        QCOMPARE(value(shortLimit), 20000000);
         again.handle({{"cmd", "set"}, {"settings", QJsonObject{{"enabled", false}}}}, true);
         QCOMPARE(value(shortLimit), 45000000);
     }

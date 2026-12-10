@@ -69,6 +69,10 @@ bool Daemon::start(QString *error)
     loadFactoryLimits();
 
     m_settings = Settings::fromJson(JsonFile::read(m_options.stateDirectory + "/config.json")).clamped(range());
+    // Every start (each boot, or a restart after a crash) begins off, at the
+    // factory limits. The user switches it on when they want it that day; the
+    // temperature, power and speed limits they last chose are kept ready.
+    m_settings.enabled = false;
     configureController();
 
     QDir().mkpath(QFileInfo(m_options.socketPath).absolutePath());

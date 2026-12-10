@@ -4,7 +4,7 @@ Read this before changing anything. It says what CPU Boss is, how the pieces
 fit, where every file lives (in the repo and on the installed system), and how
 to test **without hurting the machine or the desktop you are running on**.
 
-- Repo: `~/Desktop/MadeByUplift/omarchy-cpu-boss-app`
+- Repo: `~/Desktop/MadeByUplift/omarchy-tools-project/tools/omarchy-cpu-boss-app`
 - GitHub: https://github.com/clarkesp/omarchy-cpu-boss-app
 - Version: 1.0.0 (`VERSION` in `cpu-boss.pro`, `version` in
   `plugin/cpu-boss-panel/manifest.json`, `pkgver` in both PKGBUILDs: keep all four equal)
@@ -247,7 +247,8 @@ bin/uninstall                         # remove everything (restores factory firs
 ```
 
 A reboot always resets the RAPL and cpufreq limits to firmware values. The
-service starts **off** after install, but remembers on/off across reboots.
+service starts at every boot and always starts **off** (the daemon ignores the
+saved on/off on start-up), keeping the user's last limits for when they switch on.
 Even if all of that failed, the CPU's own 100 °C protection keeps working,
 because CPU Boss never touches it.
 
