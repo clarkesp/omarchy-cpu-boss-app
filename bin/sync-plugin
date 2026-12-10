@@ -6,7 +6,7 @@
 set -eu
 
 ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
-DEST="${1:?usage: bin/sync-plugin <omarchy-cpu-boss-plugin checkout>}"
+DEST="${1:?usage: bin/sync-plugin <omarchy-cpu-boss-plugin checkout, e.g. ../omarchy-cpu-boss-plugin>}"
 SRC="$ROOT/plugin/cpu-boss-panel"
 
 [ -d "$DEST/.git" ] || { echo "$DEST is not a git checkout" >&2; exit 1; }

@@ -4,7 +4,7 @@ Read this before changing anything. It says what CPU Boss is, how the pieces
 fit, where every file lives (in the repo and on the installed system), and how
 to test **without hurting the machine or the desktop you are running on**.
 
-- Repo: `~/Desktop/MadeByUplift/omarchy-tools-project/tools/omarchy-cpu-boss-app`
+- Repo: `~/Desktop/omarchy/omarchy-cpu-boss-app` (the widget's own repo for Omarchy's plugin directory sits beside it: `~/Desktop/omarchy/omarchy-cpu-boss-plugin`)
 - GitHub: https://github.com/clarkesp/omarchy-cpu-boss-app
 - Version: 1.1.0 (`VERSION` in `cpu-boss.pro`, `version` in
   `plugin/cpu-boss-panel/manifest.json`, `pkgver` in both PKGBUILDs: keep all four equal)
