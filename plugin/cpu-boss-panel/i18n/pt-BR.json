@@ -6,5 +6,7 @@
   "quietDetail": "Economia de energia, proteção desligada",
   "bootsQuiet": "toda inicialização começa em Silencioso",
   "fan": "Ventilador",
-  "fanNotReported": "Controlada pelo firmware, velocidade não informada"
+  "fanNotReported": "Controlada pelo firmware, velocidade não informada",
+  "powerProfile": "Perfil de energia",
+  "guardOff": "Economia de energia · proteção desligada"
 }

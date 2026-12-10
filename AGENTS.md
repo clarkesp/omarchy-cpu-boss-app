@@ -38,7 +38,7 @@ limits. Every boot starts in quiet (see "Why quiet at every boot" below).
  ┌──────────────────────────────────┐
  │ chip icon + "52°"  ← click        │  plugin/cpu-boss-panel/Panel.qml
  │  └ drop-down panel: readings,     │    reads /run/cpu-boss/status.json every 1-2 s
- │    [Quiet][Normal][Max]           │    runs `cpu-boss mode <m> --json`
+ │    [Power-saver][Balanced][Perf.] │    runs `cpu-boss mode <m> --json`
  │    [Open CPU Boss] ───────────────┼──► `cpu-boss popup`
  └──────────────────────────────────┘        │ asks Hyprland for a float+centre rule
                                              ▼
@@ -50,7 +50,7 @@ limits. Every boot starts in quiet (see "Why quiet at every boot" below).
                                       ▼  ActiveProfile on the system bus
  cpu-boss daemon  (systemd: cpu-boss.service, root)  src/daemon.cpp
    every 0.5 s: read profile → mode; read temperature → controller step → write limits
-   status and the guard temperatures: JSON over /run/cpu-boss/socket
+   status only: JSON over /run/cpu-boss/socket (nothing is set over it)
    writes /run/cpu-boss/status.json every 1 s
                      │  the ONLY part that writes hardware
                      ▼
@@ -67,7 +67,6 @@ One binary, `cpu-boss`, plays every role:
 | `cpu-boss popup` | the window as a centred floating pop-up; focuses it if already open |
 | `cpu-boss status [--json]` | print mode, readings, guard |
 | `cpu-boss mode quiet\|normal\|max` | switch the power profile for this session, wait for the service to follow |
-| `cpu-boss set normal-temp=80 max-temp=90` | the guard temperatures (wheel/root) |
 | `cpu-boss bar install` / `uninstall` | put the bar icon on / take it off |
 | `cpu-boss daemon [--sysfs --socket --status --state]` | the root service |
 
@@ -96,7 +95,7 @@ cap instead.
 
 ### Worked example
 
-The user clicks **Normal** in the panel:
+The user clicks **Balanced** in the panel (mode `normal`):
 
 1. The panel runs `cpu-boss mode normal --json`.
 2. The CLI runs `powerprofilesctl set balanced` and
@@ -112,7 +111,7 @@ The user clicks **Normal** in the panel:
    per tick toward 45 W.
 6. The bar chip shows the live temperature throughout, in the alert colour
    while it is over 80, and the panel says "Cooling to 80 °C".
-7. The user clicks **Quiet**, or `systemctl stop cpu-boss` runs, or the package
+7. The user clicks **Power-saver**, or `systemctl stop cpu-boss` runs, or the package
    is removed. The daemon writes back the factory values recorded on first
    run, `/var/lib/cpu-boss/factory.json`: `{"powerLong":35,"powerShort":45,"speedMax":4400}`.
 
@@ -208,7 +207,6 @@ build/cpu-boss daemon --sysfs $D/sys --socket $D/socket --status $D/status.json 
 export CPU_BOSS_SOCKET=$D/socket
 
 build/cpu-boss status            # reads the REAL profile over D-Bus (read only)
-build/cpu-boss set max-temp=88   # works as a wheel member; saved in $D/state/config.json
 kill %1; cat $D/sys/class/powercap/intel-rapl:0/constraint_0_power_limit_uw   # 35000000
 ```
 
@@ -279,7 +277,10 @@ because CPU Boss never touches it.
 
 - C++ owns logic, QML owns layout. Comments explain why, in full sentences.
 - The mode is the power profile and nothing else: don't add an on/off or a
-  saved mode to the daemon, or the two can disagree.
+  saved mode to the daemon, or the two can disagree. The user asked for the
+  three profile buttons only, with no adjustments: don't bring sliders back.
+  The buttons use Omarchy's own labels and icons (`power.profile*` keys),
+  copied from its power panel, so the two look the same.
 - Every visible string goes through `qsTr()` / `strings.t()`, with English and
   Portuguese in the `i18n/*.json` files.
 - New hardware writes go only in `src/hardware.cpp`, clamped to what the

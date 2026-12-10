@@ -35,3 +35,25 @@ function heat(status) {
 function clamp(value, low, high) {
   return Math.max(low, Math.min(high, value))
 }
+
+// The three modes are Omarchy's power profiles, shown the way Omarchy's own
+// power panel shows them: the same icons and the same (translated) labels.
+function profileFor(mode) {
+  if (mode === "quiet") return "power-saver"
+  if (mode === "max") return "performance"
+  return "balanced"
+}
+
+function profileIcon(mode) {
+  var profile = profileFor(mode)
+  if (profile === "power-saver") return "󰌪"
+  if (profile === "performance") return "󰓅"
+  return "󰊚"
+}
+
+function profileLabel(mode, tr) {
+  var profile = profileFor(mode)
+  if (profile === "power-saver") return tr("power.profilePowerSaver", "Power-saver")
+  if (profile === "performance") return tr("power.profilePerformance", "Performance")
+  return tr("power.profileBalanced", "Balanced")
+}

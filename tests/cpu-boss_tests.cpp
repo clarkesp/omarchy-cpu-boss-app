@@ -225,15 +225,9 @@ private slots:
             QCOMPARE(value(shortLimit), 45000000);
             QVERIFY(!daemon.status().value("holding").toBool());
 
-            // The guard's temperatures can be changed, and are saved.
-            QJsonObject reply = daemon.handle({{"cmd", "set"}, {"settings", QJsonObject{{"maxTemp", 82}}}}, false);
-            QVERIFY(!reply.value("ok").toBool());   // needs an administrator
-            reply = daemon.handle({{"cmd", "set"}, {"settings", QJsonObject{{"maxTemp", 82}}}}, true);
-            QVERIFY(reply.value("ok").toBool());
-            QCOMPARE(JsonFile::read(options.stateDirectory + "/config.json").value("maxTemp").toInt(), 82);
-            daemon.tick();
-            QCOMPARE(value(shortLimit), 42000000);   // 85 is over 82 now: 3 W off
-            QCOMPARE(daemon.handle({{"cmd", "preset"}, {"name", "full"}}, true).value("ok").toBool(), false);
+            // Only the status can be asked for; nothing is set over the socket.
+            QCOMPARE(daemon.handle({{"cmd", "set"}, {"settings", QJsonObject{{"maxTemp", 82}}}}, true).value("ok").toBool(), false);
+            QCOMPARE(daemon.handle({{"cmd", "status"}}, false).value("ok").toBool(), true);
 
             // Back to quiet: factory limits come back.
             profile = "power-saver";
@@ -261,10 +255,12 @@ private slots:
         f.write("20000000");
         f.close();
         profile = "power-saver";
+        write(options.stateDirectory + "/config.json", R"({"maxTemp": 82})");
         Daemon again(options);
         QString error;
         QVERIFY(again.start(&error));
         QCOMPARE(again.settings().maxTemp, 82);
+        // The guard's temperatures can still be set by editing config.json.
         QCOMPARE(value(shortLimit), 45000000);
     }
 

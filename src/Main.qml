@@ -87,7 +87,7 @@ ApplicationWindow {
                             opacity: 0.65
                             font.pixelSize: 13
                             text: !backend.connected ? qsTr("Service not running")
-                                : !win.guard ? qsTr("Quiet: power-saver profile, guard off")
+                                : !win.guard ? qsTr("Power-saver, guard off")
                                 : status.holding ? qsTr("Cooling down to %1 °C").arg(win.tempLimit)
                                 : qsTr("Guard keeping the CPU under %1 °C").arg(win.tempLimit)
                         }
@@ -200,16 +200,16 @@ ApplicationWindow {
                     spacing: 6
                     visible: backend.connected
 
-                    Label { text: qsTr("MODE"); font.pixelSize: 11; font.bold: true; font.letterSpacing: 1.2; opacity: 0.6 }
+                    Label { text: qsTr("POWER PROFILE"); font.pixelSize: 11; font.bold: true; font.letterSpacing: 1.2; opacity: 0.6 }
 
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 8
                         Repeater {
                             model: [
-                                { name: "quiet", title: qsTr("Quiet"), detail: qsTr("Power saver") },
-                                { name: "normal", title: qsTr("Normal"), detail: qsTr("Under %1 °C").arg(win.settings.normalTemp || 80) },
-                                { name: "max", title: qsTr("Max"), detail: qsTr("Under %1 °C").arg(win.settings.maxTemp || 90) }
+                                { name: "quiet", title: qsTr("Power-saver"), detail: qsTr("Guard off") },
+                                { name: "normal", title: qsTr("Balanced"), detail: qsTr("Under %1 °C").arg(win.settings.normalTemp || 80) },
+                                { name: "max", title: qsTr("Performance"), detail: qsTr("Under %1 °C").arg(win.settings.maxTemp || 90) }
                             ]
                             Button {
                                 required property var modelData
@@ -228,7 +228,7 @@ ApplicationWindow {
                         wrapMode: Text.WordWrap
                         opacity: 0.55
                         font.pixelSize: 12
-                        text: qsTr("Every boot starts in Quiet.")
+                        text: qsTr("Every boot starts in Power-saver.")
                     }
                 }
 
@@ -270,9 +270,9 @@ ApplicationWindow {
 
                 Repeater {
                     model: [
-                        ["1", qsTr("Quiet mode")],
-                        ["2", qsTr("Normal mode")],
-                        ["3", qsTr("Max mode")],
+                        ["1", qsTr("Power-saver")],
+                        ["2", qsTr("Balanced")],
+                        ["3", qsTr("Performance")],
                         ["?", qsTr("Show or hide shortcuts")],
                         ["Q", qsTr("Quit")]
                     ]

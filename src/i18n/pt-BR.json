@@ -6,7 +6,7 @@
   "Fan": "Ventilador",
   "%1 RPM": "%1 RPM",
   "Not reported": "Não informada",
-  "Quiet: power-saver profile, guard off": "Silencioso: perfil de economia de energia, proteção desligada",
-  "Power saver": "Economia de energia",
-  "Every boot starts in Quiet.": "Toda inicialização começa em Silencioso."
+  "Power-saver, guard off": "Economia de energia, proteção desligada",
+  "Power-saver": "Economia de energia",
+  "Every boot starts in Power-saver.": "Toda inicialização começa em Economia de energia."
 }

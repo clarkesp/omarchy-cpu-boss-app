@@ -279,25 +279,11 @@ QJsonObject Daemon::handle(const QJsonObject &request, bool authorized)
     if (command == "status")
         return {{"ok", true}, {"status", status()}};
 
-    // The mode is not set here: it is the power profile, which the user
-    // changes through power-profiles-daemon. Only the two temperatures are.
-    if (command != "set")
-        return {{"ok", false}, {"error", QStringLiteral("Unknown command: %1").arg(command)}};
-    if (!authorized)
-        return {{"ok", false}, {"error", "Only an administrator (the wheel group) can change CPU Boss settings."}};
-
-    Settings next = m_settings;
-    QString error;
-    if (!next.merge(request.value("settings").toObject(), &error))
-        return {{"ok", false}, {"error", error}};
-    next = next.clamped();
-
-    if (!JsonFile::write(m_options.stateDirectory + "/config.json", next.toJson(), &error, 0644))
-        return {{"ok", false}, {"error", QStringLiteral("Could not save settings: %1").arg(error)}};
-    m_settings = next;
-    apply();
-    writeStatus();
-    return {{"ok", true}, {"status", status()}};
+    // Nothing else is asked of the service: the mode is the power profile,
+    // which the user changes through power-profiles-daemon, and the guard's
+    // temperatures are fixed (80 and 90 °C, or config.json if edited).
+    Q_UNUSED(authorized);
+    return {{"ok", false}, {"error", QStringLiteral("Unknown command: %1").arg(command)}};
 }
 
 void Daemon::onConnection()

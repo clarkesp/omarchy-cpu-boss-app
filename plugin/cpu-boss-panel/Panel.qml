@@ -283,7 +283,7 @@ Panel {
           spacing: Style.space(10)
 
           PanelSectionHeader {
-            text: strings.t("mode")
+            text: strings.t("powerProfile")
             foreground: root.bar.foreground
             fontFamily: root.bar.fontFamily
           }
@@ -300,13 +300,17 @@ Panel {
                 required property string modelData
                 required property int index
                 width: modeRow.cellWidth
-                text: strings.t(modelData)
+                iconText: Model.profileIcon(modelData)
+                iconSize: Style.font.title
+                text: Model.profileLabel(modelData, Commons.I18n.t)
                 tooltipText: root.modeDetail(modelData)
                 fontSize: Style.font.bodySmall
                 foreground: root.bar.foreground
                 fontFamily: root.bar.fontFamily
+                horizontalPadding: Style.spacing.controlPaddingX
+                verticalPadding: Style.spacing.controlPaddingY + Style.space(2)
                 bordered: true
-                selected: root.mode === modelData
+                active: root.mode === modelData
                 hasCursor: root.currentRow === "modes" && root.modeIndex === index
                 onClicked: root.setMode(modelData)
                 onHovered: function(h) {

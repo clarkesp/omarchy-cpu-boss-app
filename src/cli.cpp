@@ -46,17 +46,15 @@ void usage()
           << "  open                     Open the CPU Boss window (the default)\n"
           << "  popup                    Open it as a floating window in the middle of the screen\n"
           << "  status [--json]          Mode, temperature, speed, power\n"
-          << "  mode quiet|normal|max    Switch mode for this session:\n"
-          << "                             quiet   power-saver profile, guard off\n"
-          << "                             normal  balanced profile, held under normal-temp\n"
-          << "                             max     performance profile, held under max-temp\n"
-          << "  set <key>=<value>...     The guard's temperatures, in degrees C (60-95):\n"
-          << "                             normal-temp=80  max-temp=90\n"
+          << "  mode quiet|normal|max    Switch the power profile for this session:\n"
+          << "                             quiet   power-saver, guard off\n"
+          << "                             normal  balanced, held under 80 C\n"
+          << "                             max     performance, held under 90 C\n"
           << "  bar install | uninstall  Put the CPU Boss icon on the Omarchy bar, or take it off\n"
           << "  daemon                   Run the service (systemd does this)\n"
           << "  version                  Print the version\n"
           << "\n"
-          << "Add --json to status, mode, and set to print the status as JSON.\n";
+          << "Add --json to status and mode to print the status as JSON.\n";
     out().flush();
 }
 
@@ -65,19 +63,11 @@ QString number(double value, int decimals)
     return QString::number(value, 'f', decimals);
 }
 
-QString modeTitle(const QString &mode)
-{
-    if (mode == Mode::Quiet) return "Quiet";
-    if (mode == Mode::Normal) return "Normal";
-    if (mode == Mode::Max) return "Max";
-    return "Unknown mode";
-}
-
 void printStatus(const QJsonObject &status)
 {
     const QString mode = status.value("mode").toString();
     const QString profile = status.value("profile").toString();
-    QString headline = modeTitle(mode) + " (" + (profile.isEmpty() ? QStringLiteral("power profile unknown") : profile + " profile") + "), ";
+    QString headline = (profile.isEmpty() ? QStringLiteral("power profile unknown") : profile + " profile") + ", ";
     if (!status.value("guard").toBool())
         headline += "guard off";
     else
@@ -126,38 +116,6 @@ int sendAndPrint(const QJsonObject &message, bool json)
     else
         printStatus(status);
     return 0;
-}
-
-// normal-temp=80 max-temp=90 into the service's keys.
-bool parseSettings(const QStringList &pairs, QJsonObject *settings, QString *error)
-{
-    for (const QString &pair : pairs) {
-        const int equals = pair.indexOf('=');
-        if (equals <= 0) {
-            *error = QStringLiteral("Expected key=value, got: %1").arg(pair);
-            return false;
-        }
-        const QString key = pair.left(equals).trimmed();
-        bool ok = false;
-        const double numeric = pair.mid(equals + 1).trimmed().toDouble(&ok);
-        if (!ok) {
-            *error = QStringLiteral("Not a number: %1").arg(pair);
-            return false;
-        }
-        if (key == "normal-temp") {
-            settings->insert("normalTemp", numeric);
-        } else if (key == "max-temp") {
-            settings->insert("maxTemp", numeric);
-        } else {
-            *error = QStringLiteral("Unknown setting: %1 (use normal-temp or max-temp)").arg(key);
-            return false;
-        }
-    }
-    if (settings->isEmpty()) {
-        *error = "Nothing to set. Example: cpu-boss set normal-temp=80";
-        return false;
-    }
-    return true;
 }
 
 QString pluginSource()
@@ -368,15 +326,8 @@ int Cli::run(const QStringList &all)
             return fail("Name one mode: quiet, normal, or max.");
         return setMode(arguments.first(), json);
     }
-    if (command == "on" || command == "off" || command == "preset")
-        return fail("CPU Boss 1.1 has modes instead: cpu-boss mode quiet, normal, or max.");
-    if (command == "set") {
-        QJsonObject settings;
-        QString error;
-        if (!parseSettings(arguments, &settings, &error))
-            return fail(error);
-        return sendAndPrint({{"cmd", "set"}, {"settings", settings}}, json);
-    }
+    if (command == "on" || command == "off" || command == "preset" || command == "set")
+        return fail("CPU Boss 1.1 has only the three power profiles: cpu-boss mode quiet, normal, or max.");
     if (command == "bar") {
         const QString action = arguments.value(0);
         if (action == "install") return barInstall();

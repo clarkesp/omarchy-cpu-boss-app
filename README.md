@@ -7,21 +7,22 @@
 Some machines, small mini PCs especially, let the CPU jump to 100 °C the
 moment one core gets busy, then throttle hard to cool down. CPU Boss puts a
 chip icon with the live temperature in the Omarchy top bar. Click it and
-pick a mode:
+pick one of Omarchy's three power profiles, the same buttons as Omarchy's
+own power panel. There is nothing else to adjust:
 
-| Mode       | Omarchy power profile | Temperature guard          |
-|------------|-----------------------|----------------------------|
-| **Quiet**  | power-saver           | off (the profile keeps it cool) |
-| **Normal** | balanced              | holds the CPU under 80 °C  |
-| **Max**    | performance           | holds the CPU under 90 °C  |
+| Button          | Temperature guard               |
+|-----------------|---------------------------------|
+| **Power-saver** | off (the profile keeps it cool) |
+| **Balanced**    | holds the CPU under 80 °C       |
+| **Performance** | holds the CPU under 90 °C       |
 
 The button switches the power profile; the CPU Boss service sees the change
 and guards the temperature to match, lowering the power cap when it gets too
 warm and raising it again once it has cooled. It follows the profile however
-it was chosen, Omarchy's own menu included, so Normal and Max never run
-unguarded.
+it was chosen, Omarchy's own menu included, so Balanced and Performance
+never run unguarded.
 
-**Every boot starts in Quiet.** The buttons switch the profile for the day
+**Every boot starts in Power-saver.** The buttons switch the profile for the day
 only, so Omarchy keeps power-saver as the profile it restores at login.
 Choosing a profile from Omarchy's own menu remembers it across reboots, as
 Omarchy always has; the guard still follows it.
@@ -38,12 +39,12 @@ limits, never faster or hotter:
 
 - Every value is checked against what the hardware reports before it is
   written, and the factory limits are recorded the first time it runs.
-- Quiet mode, stopping the service, or uninstalling the package writes
+- Power-saver, stopping the service, or uninstalling the package writes
   those factory limits back.
 - The CPU's own protection at 100 °C keeps working whatever CPU Boss does.
 - It never touches the fan, voltages, or the BIOS.
 
-The worst a bad setting can do is make the machine slow, and Quiet mode
+The worst a bad setting can do is make the machine slow, and Power-saver
 undoes it.
 
 ## Install
@@ -82,8 +83,8 @@ limits back), and removes the package. Saved settings stay in
 ## Use
 
 **The bar.** Click the chip to open the panel and click a mode. The
-temperature turns the bar's alert colour when it is over the mode's limit.
-In the panel, arrow keys (or `h j k l`) move between rows and modes, Enter
+temperature turns the bar's alert colour when it is over the guard's limit.
+In the panel, arrow keys (or `h j k l`) move between the buttons, Enter
 picks, and Esc closes.
 
 **The pop-up.** *Open CPU Boss* at the bottom of the panel, or *CPU Boss* in
@@ -92,9 +93,9 @@ floating in the middle of the screen.
 
 | Key     | Action                     |
 |---------|----------------------------|
-| `1`     | Quiet mode                 |
-| `2`     | Normal mode                |
-| `3`     | Max mode                   |
+| `1`     | Power-saver                |
+| `2`     | Balanced                   |
+| `3`     | Performance                |
 | `?`     | Show or hide shortcuts     |
 | `Q`     | Quit                       |
 
@@ -104,8 +105,7 @@ status as JSON.
 
 ```sh
 cpu-boss status                 # mode, temperature, speed, power, fan
-cpu-boss mode normal            # quiet | normal | max
-cpu-boss set normal-temp=78 max-temp=88   # the guard's temperatures (60-95 °C)
+cpu-boss mode normal            # quiet (power-saver) | normal (balanced) | max (performance)
 cpu-boss bar install            # or: cpu-boss bar uninstall
 cpu-boss popup                  # the window, floating in the middle of the screen
 cpu-boss version
@@ -121,9 +121,10 @@ One binary, three roles:
   (`/sys/class/powercap`). On machines without RAPL it adjusts the
   frequency cap (`cpufreq scaling_max_freq`) instead. It publishes a status
   file at `/run/cpu-boss/status.json` and answers on the socket
-  `/run/cpu-boss/socket`. Anyone may read the status. Changing the guard's
-  temperatures needs root or a member of the `wheel` group (the people Omarchy lets use
-  `sudo`), checked from the socket's peer credentials.
+  `/run/cpu-boss/socket`, which only answers status requests. The guard's
+  temperatures are fixed at 80 and 90 °C; to change them, edit
+  `/var/lib/cpu-boss/config.json` (`{"normalTemp":80,"maxTemp":90}`) as root
+  and restart the service.
 - `cpu-boss` and `cpu-boss open` are the window and the command line.
   `cpu-boss mode` switches the profile with `powerprofilesctl`; everything
   else talks to the service.
