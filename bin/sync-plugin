@@ -11,7 +11,7 @@ SRC="$ROOT/plugin/cpu-boss-panel"
 
 [ -d "$DEST/.git" ] || { echo "$DEST is not a git checkout" >&2; exit 1; }
 rm -rf "$DEST/i18n"
-install -Dm644 -t "$DEST" "$SRC/manifest.json" "$SRC/Panel.qml" "$SRC/Model.js" "$SRC/README.md" "$ROOT/LICENSE"
+install -Dm644 -t "$DEST" "$SRC/manifest.json" "$SRC/Panel.qml" "$SRC/Model.js" "$SRC/README.md" "$SRC/grmlin-logo.png" "$ROOT/LICENSE"
 install -Dm644 -t "$DEST/i18n" "$SRC"/i18n/*.json
 [ -f "$ROOT/docs/dropdown.png" ] && install -Dm644 "$ROOT/docs/dropdown.png" "$DEST/preview.png"
 

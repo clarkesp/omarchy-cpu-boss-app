@@ -1,0 +1,5 @@
+CPU Boss
+
+The theme and language classes (src/theme.*, src/translator.*) follow
+Omacut and Monologue, Copyright (c) David Heinemeier Hansson, MIT License.
+The MIT License text is in the LICENSE file.

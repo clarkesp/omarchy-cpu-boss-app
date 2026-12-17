@@ -1,4 +1,13 @@
-# CPU Boss for the Omarchy bar
+<p align="center">
+  <a href="https://grmlin.org"><img src="grmlin-logo.png" width="140" alt="Grmlin, free and open-source starter kits and tools" /></a>
+</p>
+
+<h1 align="center">CPU Boss for the Omarchy bar</h1>
+
+<p align="center">
+  A CPU temperature and power profile widget for the Omarchy bar.<br />
+  Free and open source (MIT), from <a href="https://grmlin.org">Grmlin</a>.
+</p>
 
 ![The CPU Boss drop-down in the Omarchy bar](preview.png)
 
@@ -15,6 +24,17 @@ thinking about it. One click gives you more speed for the rest of the day.
 Made for small machines that jump to 100 °C as soon as one core gets busy,
 like the GMKtec NucBox M3 (Core i5-12450H) it was developed on. Full story,
 test results and FAQ: [omarchy-cpu-boss-app](https://github.com/clarkesp/omarchy-cpu-boss-app).
+
+## Overview
+
+| | |
+|---|---|
+| **What it does** | Shows the CPU temperature in the bar and switches between three guarded power profiles |
+| **Who it is for** | Omarchy users whose mini PC or laptop overheats or runs a loud fan |
+| **Needs** | The service from [omarchy-cpu-boss-app](https://github.com/clarkesp/omarchy-cpu-boss-app) |
+| **Built with** | QML, for the Omarchy shell (Quickshell) |
+| **Price** | Free. No account, no tracking, no paid version |
+| **License** | MIT |
 
 ## Dependencies
 
@@ -83,6 +103,33 @@ If it came with the `cpu-boss` package, take it off the bar with
 `cpu-boss bar uninstall`, and remove the service and package, putting the
 CPU's factory limits back, with `bin/uninstall` in the app's folder.
 
+## More from Grmlin
+
+This tool is made by the person behind [Grmlin](https://grmlin.org): free, open-source
+starter kits for people building software on their own. Everything is MIT
+licensed, with no paid tier.
+
+- **[SaaS starter kit](https://grmlin.org)**: a free, open-source SaaS
+  boilerplate on React Router, Bun and Tailwind CSS, with auth, billing
+  (Stripe, Paddle or Polar), teams and a back office, for a one-person SaaS.
+- **[React Native starter kits](https://grmlin.org/react-native-starter-kits)**:
+  free Expo app templates for e-commerce, food delivery, fitness, banking,
+  travel, meditation, learning and AI chat.
+- **UI kits**: [Grmlin UI](https://ui.grmlin.org), React components on Base UI
+  and Tailwind CSS in the style of shadcn/ui, and
+  [Grmlin React Native](https://react-native.grmlin.org), components for Expo
+  and NativeWind.
+
+All the code: [grmlinjs/grmlin-kit-live-n-public](https://github.com/grmlinjs/grmlin-kit-live-n-public).
+
+Other free Omarchy tools:
+
+- [CPU Boss](https://github.com/clarkesp/omarchy-cpu-boss-app): keeps the CPU from hitting 100 °C, with a temperature guard
+- [Omarchy Everything](https://github.com/clarkesp/omarchy-everything): the whole machine in one drop-down: vitals, caches, packages
+- [Files Double Doc](https://github.com/clarkesp/omarchy-double-doc): two Files windows side by side
+
 ## License
 
-MIT. See [LICENSE](LICENSE).
+The code is [MIT](LICENSE): free to use, change, share and sell.
+The Grmlin name, logo and mascot are not part of that license; see
+[Grmlin's brand rules](https://github.com/grmlinjs/grmlin-kit-live-n-public/blob/main/TRADEMARKS.md).

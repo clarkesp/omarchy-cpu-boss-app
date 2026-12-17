@@ -1,4 +1,13 @@
-# CPU Boss
+<p align="center">
+  <a href="https://grmlin.org"><img src="docs/grmlin-logo.png" width="140" alt="Grmlin, free and open-source starter kits and tools" /></a>
+</p>
+
+<h1 align="center">CPU Boss</h1>
+
+<p align="center">
+  CPU temperature control and power profiles for Omarchy, Hyprland and Arch Linux.<br />
+  Free and open source (MIT), from <a href="https://grmlin.org">Grmlin</a>.
+</p>
 
 **Three power profiles for the CPU, right from the Omarchy bar, each one guarded.**
 
@@ -55,6 +64,18 @@ at 2.3–3 GHz with no throttling. On Power-saver the same machine stays
 around 1.2 GHz.
 
 Version **1.1.0**.
+
+## Overview
+
+| | |
+|---|---|
+| **What it does** | Keeps the CPU under 80 or 90 °C by lowering its power cap when it gets too warm |
+| **Who it is for** | Omarchy users whose mini PC or laptop overheats, throttles or runs a loud fan |
+| **What you get** | A bar widget, a pop-up window, a command line and a small system service |
+| **Works with** | Omarchy and `power-profiles-daemon`; Intel through RAPL, AMD through the speed cap |
+| **Built with** | C++20, Qt Quick and Quickshell |
+| **Price** | Free. No account, no tracking, no paid version |
+| **License** | MIT |
 
 ## Sound familiar?
 
@@ -297,6 +318,34 @@ PKGBUILD's `sha256sums`, and open a pull request adding the folder under
 - **clarkesp**: developer and maintainer
 - **Claude** (Anthropic): co-author, AI pair programmer
 
+## More from Grmlin
+
+This tool is made by the person behind [Grmlin](https://grmlin.org): free, open-source
+starter kits for people building software on their own. Everything is MIT
+licensed, with no paid tier.
+
+- **[SaaS starter kit](https://grmlin.org)**: a free, open-source SaaS
+  boilerplate on React Router, Bun and Tailwind CSS, with auth, billing
+  (Stripe, Paddle or Polar), teams and a back office, for a one-person SaaS.
+- **[React Native starter kits](https://grmlin.org/react-native-starter-kits)**:
+  free Expo app templates for e-commerce, food delivery, fitness, banking,
+  travel, meditation, learning and AI chat.
+- **UI kits**: [Grmlin UI](https://ui.grmlin.org), React components on Base UI
+  and Tailwind CSS in the style of shadcn/ui, and
+  [Grmlin React Native](https://react-native.grmlin.org), components for Expo
+  and NativeWind.
+
+All the code: [grmlinjs/grmlin-kit-live-n-public](https://github.com/grmlinjs/grmlin-kit-live-n-public).
+
+Other free Omarchy tools:
+
+- [CPU Boss bar widget](https://github.com/clarkesp/omarchy-cpu-boss-plugin): the CPU temperature and power profiles in the Omarchy bar
+- [Omarchy Everything](https://github.com/clarkesp/omarchy-everything): the whole machine in one drop-down: vitals, caches, packages
+- [Files Double Doc](https://github.com/clarkesp/omarchy-double-doc): two Files windows side by side
+
 ## License
 
-MIT. See [LICENSE](LICENSE).
+The code is [MIT](LICENSE): free to use, change, share and sell.
+The theme and language classes follow other MIT projects, credited in [NOTICE](NOTICE).
+The Grmlin name, logo and mascot are not part of that license; see
+[Grmlin's brand rules](https://github.com/grmlinjs/grmlin-kit-live-n-public/blob/main/TRADEMARKS.md).

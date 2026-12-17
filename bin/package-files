@@ -10,8 +10,8 @@ PLUGIN="$DEST/usr/share/cpu-boss/omarchy-plugin/cpu-boss-panel"
 
 install -Dm755 "$ROOT/build/cpu-boss" "$DEST/usr/bin/cpu-boss"
 install -Dm644 "$ROOT/systemd/cpu-boss.service" "$DEST/usr/lib/systemd/system/cpu-boss.service"
-install -Dm644 "$ROOT/LICENSE" "$DEST/usr/share/licenses/cpu-boss/LICENSE"
-install -Dm644 "$ROOT/pkgbuild/cpu-boss.svg" "$DEST/usr/share/icons/hicolor/scalable/apps/cpu-boss.svg"
+install -Dm644 -t "$DEST/usr/share/licenses/cpu-boss" "$ROOT/LICENSE" "$ROOT/NOTICE"
+install -Dm644 "$ROOT/pkgbuild/cpu-boss.png" "$DEST/usr/share/icons/hicolor/512x512/apps/cpu-boss.png"
 install -Dm644 "$ROOT/pkgbuild/cpu-boss.desktop" "$DEST/usr/share/applications/cpu-boss.desktop"
 
 install -Dm644 -t "$PLUGIN" "$ROOT"/plugin/cpu-boss-panel/manifest.json \
