@@ -6,7 +6,8 @@
 
 <p align="center">
   CPU temperature control and power profiles for Omarchy, Hyprland and Arch Linux.<br />
-  Free and open source (MIT), from <a href="https://grmlin.org">Grmlin</a>.
+  Free and open source (MIT), from <a href="https://grmlin.org">Grmlin</a>.<br />
+  Made by <a href="https://github.com/clarkesp">clarkesp</a> on GitHub.
 </p>
 
 **Three power profiles for the CPU, right from the Omarchy bar, each one guarded.**
@@ -320,7 +321,7 @@ PKGBUILD's `sha256sums`, and open a pull request adding the folder under
 
 ## More from Grmlin
 
-This tool is made by the person behind [Grmlin](https://grmlin.org): free, open-source
+This tool is made by [clarkesp](https://github.com/clarkesp), the person behind [Grmlin](https://grmlin.org): free, open-source
 starter kits for people building software on their own. Everything is MIT
 licensed, with no paid tier.
 
